@@ -52,6 +52,7 @@ type AdminTab = 'live' | 'students' | 'accounts' | 'logs';
 
 interface AdminDashboardViewProps {
   currentUserId: string;
+  onPreviewGratitude?: () => void;
 }
 
 function formatDuration(seconds: number): string {
@@ -89,7 +90,10 @@ const SECTION_LABELS: Record<string, string> = {
 
 const QUESTION_TO_LECTURE = new Map<string, number>(QUIZ_QUESTIONS.map((q) => [q.id, q.lectureId]));
 
-export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({ currentUserId }) => {
+export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
+  currentUserId,
+  onPreviewGratitude,
+}) => {
   const [tab, setTab] = useState<AdminTab>('live');
   const [data, setData] = useState<AdminDashboardData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -357,6 +361,16 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({ currentU
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            {onPreviewGratitude && (
+              <button
+                type="button"
+                onClick={onPreviewGratitude}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-400/40 bg-emerald-500/15 hover:bg-emerald-500/25 px-3 py-2 text-xs font-bold text-emerald-200 transition-colors cursor-pointer"
+                title="Посмотреть, как выглядит 15-минутная плашка благодарности на текущем языке"
+              >
+                <span>💚 Тест плашки (15 мин)</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setAutoRefresh((v) => !v)}

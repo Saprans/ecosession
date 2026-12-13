@@ -7,6 +7,7 @@ import {
   computeToleranceVitality,
   type ToleranceZone,
 } from '../../utils/examEngine';
+import { StickerVideo } from '../ui/StickerVideo';
 
 interface ToleranceSimProps {
   lang: StudyLang;
@@ -346,26 +347,31 @@ export function ToleranceSim({ lang }: ToleranceSimProps) {
 
             {/* Animated organism reaction */}
             <div className="rounded-lg bg-[#F7F9F8] border border-[#DCE5E0] p-4 flex items-center gap-4">
-              <motion.div
-                animate={{
-                  scale: tol.vitality === 0 ? 0.8 : 0.88 + (tol.vitality / 100) * 0.22,
-                  rotate: tol.vitality === 0 ? -18 : tol.zone === 'optimum' ? 0 : -6,
-                  opacity: tol.vitality === 0 ? 0.45 : 1,
-                }}
-                transition={{ duration: 0.25 }}
-                className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-white border border-[#DCE5E0]"
-              >
-                <Sprout
-                  className={`h-8 w-8 ${
-                    tol.zone === 'optimum'
-                      ? 'text-[#0B7A53]'
-                      : tol.vitality === 0
-                      ? 'text-[#94A3B8]'
-                      : 'text-[#D97706]'
-                  }`}
-                  aria-hidden="true"
+              {tol.vitality === 0 ? (
+                <StickerVideo
+                  id="pudding-shake"
+                  alt="Организм в панике"
+                  className="h-14 w-14 shrink-0 border border-rose-300"
+                  rounded="rounded-xl"
                 />
-              </motion.div>
+              ) : (
+                <motion.div
+                  animate={{
+                    scale: 0.88 + (tol.vitality / 100) * 0.22,
+                    rotate: tol.zone === 'optimum' ? 0 : -6,
+                    opacity: 1,
+                  }}
+                  transition={{ duration: 0.25 }}
+                  className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-white border border-[#DCE5E0]"
+                >
+                  <Sprout
+                    className={`h-8 w-8 ${
+                      tol.zone === 'optimum' ? 'text-[#0B7A53]' : 'text-[#D97706]'
+                    }`}
+                    aria-hidden="true"
+                  />
+                </motion.div>
+              )}
               <div className="text-xs leading-relaxed text-[#355246]">
                 {organism === 'eurybiont'
                   ? lang === 'ru'

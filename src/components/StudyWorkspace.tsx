@@ -48,18 +48,21 @@ import {
 } from '../utils/apiClient';
 import { LecturesView, type LectureStepId } from './LecturesView';
 import { ErrorReportModal } from './ErrorReportModal';
+import { ChibiGreeter } from './ChibiGreeter';
+import { GratitudePopup } from './GratitudePopup';
 import { AnimatedPillTabs, ShinyButton } from './ui/MotionPrimitives';
+import { lazyWithRetry } from '../utils/lazyWithRetry';
 
-const SimulationsHub = React.lazy(() =>
+const SimulationsHub = lazyWithRetry(() =>
   import('./SimulationsHub').then((m) => ({ default: m.SimulationsHub })),
 );
-const LogicVaultView = React.lazy(() =>
+const LogicVaultView = lazyWithRetry(() =>
   import('./LogicVaultView').then((m) => ({ default: m.LogicVaultView })),
 );
-const QuizEngineView = React.lazy(() =>
+const QuizEngineView = lazyWithRetry(() =>
   import('./QuizEngineView').then((m) => ({ default: m.QuizEngineView })),
 );
-const AdminDashboardView = React.lazy(() =>
+const AdminDashboardView = lazyWithRetry(() =>
   import('./AdminDashboardView').then((m) => ({ default: m.AdminDashboardView })),
 );
 
@@ -70,6 +73,8 @@ type LangPreference = 'dual' | 'kz' | 'ru';
 const LANG_STORAGE_KEY = 'ecosessiya_lang_v3';
 const HEARTBEAT_MS = 120_000; // 120s while actively interacting (within 3m admin online window, minimal CPU)
 const IDLE_CUTOFF_MS = 3 * 60 * 1000; // Pause heartbeats completely if AFK > 3 min
+const GRATITUDE_THRESHOLD_SEC = 15 * 60; // 15 minutes of active study
+const GRATITUDE_COOLDOWN_MS = 7 * 24 * 60 * 60 * 1000; // 7 days after decline
 
 const STEP_LABELS: Record<LectureStepId, string> = {
   1: 'Мәні',
@@ -176,6 +181,7 @@ export const StudyWorkspace: React.FC<StudyWorkspaceProps> = ({
   );
   const [quizSessionNonce, setQuizSessionNonce] = useState<number>(0);
   const [errorModalOpen, setErrorModalOpen] = useState<boolean>(false);
+  const [gratitudeOpen, setGratitudeOpen] = useState<boolean>(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
 
   // Refs for low-invocation batched Vercel syncing
@@ -591,6 +597,92 @@ export const StudyWorkspace: React.FC<StudyWorkspaceProps> = ({
     }
     await apiLogout();
     onSignedOut(null);
+  };
+
+  // Local 15-minute active study tracker for the WhatsApp gratitude popup (0 server calls!)
+  const gratitudeReadyRef = useRef<boolean>(false);
+  const gratitudeShownThisTabRef = useRef<boolean>(false);
+
+  useEffect(() => {
+    const activeKey = `ecosess_active_sec_${user.id}`;
+    const statusKey = `ecosess_gratitude_status_${user.id}`;
+
+    const isEligible = (): boolean => {
+      try {
+        const st = window.localStorage.getItem(statusKey);
+        if (st === 'sent') return false;
+        if (st && st.startsWith('dismissed:')) {
+          const ts = Number(st.slice('dismissed:'.length));
+          if (Number.isFinite(ts) && Date.now() - ts < GRATITUDE_COOLDOWN_MS) {
+            return false;
+          }
+        }
+      } catch {
+        // ignore
+      }
+      return true;
+    };
+
+    let elapsed = 0;
+    try {
+      const saved = Number(window.localStorage.getItem(activeKey) || '0');
+      if (Number.isFinite(saved) && saved > 0) elapsed = saved;
+    } catch {
+      // ignore
+    }
+
+    if (elapsed >= GRATITUDE_THRESHOLD_SEC && isEligible()) {
+      gratitudeReadyRef.current = true;
+    }
+
+    const tickId = window.setInterval(() => {
+      if (gratitudeReadyRef.current || gratitudeShownThisTabRef.current) return;
+      if (document.visibilityState !== 'visible') return;
+      if (Date.now() - lastInteractionRef.current > IDLE_CUTOFF_MS) return;
+
+      elapsed += 5;
+      try {
+        window.localStorage.setItem(activeKey, String(elapsed));
+      } catch {
+        // ignore
+      }
+      if (elapsed >= GRATITUDE_THRESHOLD_SEC && isEligible()) {
+        gratitudeReadyRef.current = true;
+      }
+    }, 5000);
+
+    return () => window.clearInterval(tickId);
+  }, [user.id]);
+
+  const handleUserNextAction = useCallback(() => {
+    if (gratitudeReadyRef.current && !gratitudeShownThisTabRef.current) {
+      gratitudeShownThisTabRef.current = true;
+      gratitudeReadyRef.current = false;
+      setGratitudeOpen(true);
+    }
+  }, []);
+
+  const handleGratitudeAccept = () => {
+    setGratitudeOpen(false);
+    try {
+      window.localStorage.setItem(`ecosess_gratitude_status_${user.id}`, 'sent');
+    } catch {
+      // ignore
+    }
+    queueEvent('gratitude_click', `Нажал(а) «Написать Жантасу в WhatsApp» (${lang.toUpperCase()})`);
+    scheduleSync(2500);
+  };
+
+  const handleGratitudeDismiss = () => {
+    setGratitudeOpen(false);
+    try {
+      window.localStorage.setItem(
+        `ecosess_gratitude_status_${user.id}`,
+        `dismissed:${Date.now()}`,
+      );
+    } catch {
+      // ignore
+    }
   };
 
   const desktopTabItems: Array<{ id: ViewSection; label: string; icon: React.ReactNode }> = [
@@ -1028,6 +1120,7 @@ export const StudyWorkspace: React.FC<StudyWorkspaceProps> = ({
               onStartMockExam={handleStartMockExam}
               onOpenMethodology={() => navigateSection('logic')}
               onStepChange={setLectureStep}
+              onNextAction={handleUserNextAction}
             />
           )}
 
@@ -1079,13 +1172,17 @@ export const StudyWorkspace: React.FC<StudyWorkspaceProps> = ({
                 onUpdateActiveQuiz={handleUpdateActiveQuiz}
                 onOpenLecture={handleOpenLecture}
                 onToggleLectureCompleted={handleToggleLectureCompleted}
+                onNextAction={handleUserNextAction}
               />
             </Suspense>
           )}
 
           {section === 'admin' && isAdmin && (
             <Suspense fallback={<TabFallback />}>
-              <AdminDashboardView currentUserId={user.id} />
+              <AdminDashboardView
+                currentUserId={user.id}
+                onPreviewGratitude={() => setGratitudeOpen(true)}
+              />
             </Suspense>
           )}
         </motion.div>
@@ -1152,6 +1249,15 @@ export const StudyWorkspace: React.FC<StudyWorkspaceProps> = ({
           })}
         </div>
       </nav>
+
+      <ChibiGreeter userId={user.id} displayName={user.displayName} lang={lang} />
+
+      <GratitudePopup
+        open={gratitudeOpen}
+        lang={lang}
+        onAcceptWhatsApp={handleGratitudeAccept}
+        onDismiss={handleGratitudeDismiss}
+      />
 
       <ErrorReportModal
         open={errorModalOpen}

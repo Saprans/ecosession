@@ -3,6 +3,7 @@ import { motion } from 'motion/react';
 import { CheckCircle2, AlertTriangle, Wind, Layers, Flame } from 'lucide-react';
 import type { StudyLang } from '../../types/ecology';
 import { computeDustCascade } from '../../utils/examEngine';
+import { StickerVideo } from '../ui/StickerVideo';
 
 interface SimProps {
   lang: StudyLang;
@@ -347,23 +348,33 @@ export function BiosphereSim({ lang }: SimProps) {
           </div>
 
           <div
-            className={`rounded-lg border p-4 ${
+            className={`rounded-lg border p-4 flex items-start gap-3 ${
               info.alive
                 ? 'border-[#0B7A53]/30 bg-[#0B7A53]/8'
                 : 'border-[#DC2626]/40 bg-[#FEF2F2]'
             }`}
           >
-            <div className="flex items-center gap-2 font-semibold text-sm text-[#0F241D]">
-              {info.alive ? (
-                <CheckCircle2 className="h-4 w-4 text-[#0B7A53] shrink-0" />
-              ) : (
-                <AlertTriangle className="h-4 w-4 text-[#DC2626] shrink-0" />
-              )}
-              <span>{lang === 'ru' ? info.zoneRu : info.zoneKz}</span>
+            {!info.alive && (
+              <StickerVideo
+                id="pudding-shake"
+                alt="Опасная УФ-зона"
+                className="w-14 h-14 shrink-0 border border-rose-300"
+                rounded="rounded-xl"
+              />
+            )}
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 font-semibold text-sm text-[#0F241D]">
+                {info.alive ? (
+                  <CheckCircle2 className="h-4 w-4 text-[#0B7A53] shrink-0" />
+                ) : (
+                  <AlertTriangle className="h-4 w-4 text-[#DC2626] shrink-0" />
+                )}
+                <span>{lang === 'ru' ? info.zoneRu : info.zoneKz}</span>
+              </div>
+              <p className="mt-1.5 text-xs leading-relaxed text-[#355246]">
+                {lang === 'ru' ? info.detailRu : info.detailKz}
+              </p>
             </div>
-            <p className="mt-1.5 text-xs leading-relaxed text-[#355246]">
-              {lang === 'ru' ? info.detailRu : info.detailKz}
-            </p>
           </div>
 
           <div className="rounded-lg border border-[#DCE5E0] bg-[#F7F9F8] p-4 space-y-1.5 text-xs text-[#355246]">
@@ -640,11 +651,35 @@ export function ScrubberSim({ lang }: SimProps) {
           </div>
         </div>
 
-        <div className="rounded-lg bg-[#F7F9F8] border border-[#DCE5E0] p-3 text-xs text-[#4A5F57]">
-          <strong className="text-[#0F241D]">{lang === 'ru' ? 'Важно:' : 'Маңызды:'}</strong>{' '}
-          {lang === 'ru'
-            ? 'Если фон Cф в городе уже равен ШРК, то (ШРК − Cф) = 0 и заводу не разрешат новые выбросы (ШРШ = 0)!'
-            : 'Егер қала фоны Cф ШРК-ға теңелсе, жаңа шығарындыға рұқсат нөлге тең болады!'}
+        <div
+          className={`rounded-lg border p-3 text-xs flex items-center gap-3 ${
+            result.shrsLimit === 0
+              ? 'bg-rose-50 border-rose-300 text-rose-900'
+              : 'bg-[#F7F9F8] border-[#DCE5E0] text-[#4A5F57]'
+          }`}
+        >
+          {result.shrsLimit === 0 && (
+            <StickerVideo
+              id="facepalm"
+              alt="Завод закрыт"
+              className="w-14 h-14 shrink-0 border border-rose-300"
+              rounded="rounded-xl"
+            />
+          )}
+          <div>
+            <strong className="text-[#0F241D]">
+              {result.shrsLimit === 0
+                ? lang === 'ru'
+                  ? 'Завод закрыт (ШРШ = 0):'
+                  : 'Зауыт жабылды (ШРШ = 0):'
+                : lang === 'ru'
+                  ? 'Важно:'
+                  : 'Маңызды:'}
+            </strong>{' '}
+            {lang === 'ru'
+              ? 'Если фон Cф в городе уже равен ШРК, то (ШРК − Cф) = 0 и заводу не разрешат новые выбросы (ШРШ = 0)!'
+              : 'Егер қала фоны Cф ШРК-ға теңелсе, жаңа шығарындыға рұқсат нөлге тең болады!'}
+          </div>
         </div>
       </div>
     </div>

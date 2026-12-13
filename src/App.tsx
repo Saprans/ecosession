@@ -3,10 +3,11 @@ import { Loader2 } from 'lucide-react';
 import type { StudyProgress } from './types/ecology';
 import { apiMe, type AuthSessionResponse, type AuthUser } from './utils/apiClient';
 import { AccessGateView } from './components/AccessGateView';
+import { lazyWithRetry } from './utils/lazyWithRetry';
 
 // Lazy-load the entire study workspace ONLY after server authentication succeeds.
 // Unauthenticated visitors and bots never download lectures/questions JS bundles!
-const StudyWorkspace = React.lazy(() =>
+const StudyWorkspace = lazyWithRetry(() =>
   import('./components/StudyWorkspace').then((m) => ({ default: m.StudyWorkspace })),
 );
 

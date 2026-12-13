@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import type { StudyLang } from '../../types/ecology';
+import { importWithChunkRetry } from '../../utils/lazyWithRetry';
 
 type ArtPartIndex = 1 | 2 | 3;
 type ArtRenderer = (termId: string, lang: StudyLang) => ReactNode | null;
@@ -24,16 +25,16 @@ function loadPartRenderer(part: ArtPartIndex): Promise<ArtRenderer> {
 
   const promise = (async () => {
     if (part === 1) {
-      const mod = await import('./TermArtPart1');
+      const mod = await importWithChunkRetry(() => import('./TermArtPart1'));
       loadedRenderers[1] = mod.renderTermArtPart1;
       return mod.renderTermArtPart1;
     }
     if (part === 2) {
-      const mod = await import('./TermArtPart2');
+      const mod = await importWithChunkRetry(() => import('./TermArtPart2'));
       loadedRenderers[2] = mod.renderTermArtPart2;
       return mod.renderTermArtPart2;
     }
-    const mod = await import('./TermArtPart3');
+    const mod = await importWithChunkRetry(() => import('./TermArtPart3'));
     loadedRenderers[3] = mod.renderTermArtPart3;
     return mod.renderTermArtPart3;
   })();

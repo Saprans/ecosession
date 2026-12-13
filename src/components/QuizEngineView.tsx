@@ -23,6 +23,7 @@ import type {
   StudyProgress,
 } from '../types/ecology';
 import { buildExamQuestions, calculateExamSummary } from '../utils/examEngine';
+import { StickerVideo } from './ui/StickerVideo';
 
 export type QuizMode = 'practice' | 'exam' | 'mistakes';
 type ExamSize = 15 | 30 | 45;
@@ -40,6 +41,7 @@ interface QuizEngineViewProps {
   onUpdateActiveQuiz: (session: SavedQuizSession | null, syncToCloud?: boolean) => void;
   onOpenLecture: (lectureId: number) => void;
   onToggleLectureCompleted?: (lectureId: number) => void;
+  onNextAction?: () => void;
 }
 
 const OPTION_LETTERS = ['A', 'B', 'C', 'D'] as const;
@@ -58,6 +60,7 @@ export function QuizEngineView({
   onUpdateActiveQuiz,
   onOpenLecture,
   onToggleLectureCompleted,
+  onNextAction,
 }: QuizEngineViewProps) {
   const safeInitialFilter: number | 'all' =
     initialMode === 'practice' && initialLectureFilter === 'all'
@@ -514,7 +517,14 @@ export function QuizEngineView({
       {/* Empty state for mistakes mode */}
       {questions.length === 0 ? (
         <div className="rounded-2xl border border-[#DCE5E0] bg-white p-8 sm:p-10 text-center space-y-4">
-          <Award className="mx-auto h-10 w-10 text-[#0B7A53]" aria-hidden="true" />
+          <div className="flex justify-center">
+            <StickerVideo
+              id="happy-cat"
+              alt="Ошибок нет"
+              className="w-24 h-24 border-2 border-[#0B7A53]/30 shadow-sm"
+              rounded="rounded-2xl"
+            />
+          </div>
           <h2 className="text-xl font-bold text-[#0F241D]">
             {lang === 'ru'
               ? 'Список ошибок пуст — отличная работа!'
@@ -570,18 +580,40 @@ export function QuizEngineView({
                     : 'Уақыт аяқталды — емтихан автоматты түрде аяқталды.'}
                 </p>
               )}
-              <p className="text-sm text-[#355246]">
-                {lang === 'ru'
-                  ? `Верных ответов: ${summary.correctCount} из ${summary.totalCount}. `
-                  : `Дұрыс жауаптар: ${summary.correctCount} / ${summary.totalCount}. `}
-                {summary.passed
-                  ? lang === 'ru'
-                    ? 'Зачёт сдан!'
-                    : 'Емтихан тапсырылды!'
-                  : lang === 'ru'
-                  ? 'Нужно подтянуть слабые лекции ниже.'
-                  : 'Төмендегі әлсіз дәрістерді қайталап шық.'}
-              </p>
+              <div className="flex items-center gap-3.5 pt-1">
+                <StickerVideo
+                  id={
+                    summary.percentage >= 80
+                      ? 'happy-cat'
+                      : summary.percentage >= 60
+                        ? 'pudding-shake'
+                        : 'facepalm'
+                  }
+                  alt="Реакция на результат"
+                  className="w-20 h-20 shrink-0 border border-[#DCE5E0] shadow-xs"
+                  rounded="rounded-2xl"
+                />
+                <div className="space-y-1">
+                  <p className="text-sm font-bold text-[#0F241D]">
+                    {summary.percentage >= 80
+                      ? lang === 'ru'
+                        ? 'Красава! Зачёт уже в кармане 🔥'
+                        : 'Жарайсың! Сессия қалтада, автомат сұрауға болады 🔥'
+                      : summary.percentage >= 60
+                        ? lang === 'ru'
+                          ? 'Мозг чуть потрясло, но зачёт уже близко!'
+                          : 'Ми аздап шайқалды, бірақ зачётқа бір қадам қалды!'
+                        : lang === 'ru'
+                          ? 'Мда... срочно обратно в конспект 😅'
+                          : 'Ойбай... конспектке қайта орал тез 😅'}
+                  </p>
+                  <p className="text-xs text-[#355246]">
+                    {lang === 'ru'
+                      ? `Верных ответов: ${summary.correctCount} из ${summary.totalCount}.`
+                      : `Дұрыс жауаптар: ${summary.correctCount} / ${summary.totalCount}.`}
+                  </p>
+                </div>
+              </div>
               <p className="text-[11px] font-medium text-[#64748B]">
                 ЭкоСессия · made by Tursyn Zhantas
               </p>
@@ -986,7 +1018,10 @@ export function QuizEngineView({
                   {currentIdx < questions.length - 1 ? (
                     <button
                       type="button"
-                      onClick={() => setCurrentIdx((i) => Math.min(questions.length - 1, i + 1))}
+                      onClick={() => {
+                        setCurrentIdx((i) => Math.min(questions.length - 1, i + 1));
+                        onNextAction?.();
+                      }}
                       className="inline-flex items-center gap-1.5 rounded-lg bg-[#0B7A53] px-5 py-2.5 min-h-[42px] text-xs font-semibold text-white hover:bg-[#096444] cursor-pointer"
                     >
                       {lang === 'ru' ? 'Следующий' : 'Келесі сұрақ'}
@@ -1049,7 +1084,23 @@ export function QuizEngineView({
                 })}
               </div>
 
-              <div className="border-t border-[#DCE5E0] pt-3.5 text-xs text-[#4A5F57] space-y-2">
+              <div className="border-t border-[#DCE5E0] pt-3.5 text-xs text-[#4A5F57] space-y-3">
+                {mode === 'exam' && (
+                  <div className="rounded-xl border border-[#DCE5E0] bg-[#FAFDFB] p-2.5 flex items-center gap-2.5">
+                    <StickerVideo
+                      id="speed-watch"
+                      alt="Экзаменатор наблюдает"
+                      className="w-14 h-14 shrink-0 border border-[#DCE5E0]"
+                      rounded="rounded-xl"
+                    />
+                    <p className="text-[11.5px] font-semibold text-[#0F241D] leading-snug">
+                      {lang === 'ru'
+                        ? 'Экзаменатор смотрит, как ты выбираешь между B и C… и еле держится 👀'
+                        : 'Емтихан комиссиясы сенің B мен C арасында ойланып отырғаныңа қарап тұр… шпора ашпа 🤫'}
+                    </p>
+                  </div>
+                )}
+
                 <p>
                   {mode === 'exam'
                     ? lang === 'ru'

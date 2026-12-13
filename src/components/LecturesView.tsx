@@ -62,6 +62,7 @@ interface LecturesViewProps {
   onStartMockExam: () => void;
   onOpenMethodology: () => void;
   onStepChange?: (step: LectureStepId) => void;
+  onNextAction?: () => void;
 }
 
 const STEPS: {
@@ -93,6 +94,7 @@ export function LecturesView({
   onStartMockExam,
   onOpenMethodology,
   onStepChange,
+  onNextAction,
 }: LecturesViewProps) {
   const [step, setStep] = useState<LectureStepId>(1);
   const [step3Tab, setStep3Tab] = useState<'people' | 'terms'>('terms');
@@ -1518,7 +1520,10 @@ export function LecturesView({
               {step < 4 ? (
                 <button
                   type="button"
-                  onClick={() => changeStep((step + 1) as LectureStepId)}
+                  onClick={() => {
+                    changeStep((step + 1) as LectureStepId);
+                    onNextAction?.();
+                  }}
                   className="inline-flex items-center gap-1.5 rounded-xl bg-[#0B7A53] hover:bg-[#096444] px-4 py-2.5 text-xs sm:text-sm font-extrabold text-white shadow-xs cursor-pointer"
                 >
                   <span>
@@ -1530,7 +1535,10 @@ export function LecturesView({
                 <button
                   type="button"
                   disabled={activeLecture.id >= totalLectures}
-                  onClick={() => onSelectLecture(Math.min(totalLectures, activeLecture.id + 1))}
+                  onClick={() => {
+                    onSelectLecture(Math.min(totalLectures, activeLecture.id + 1));
+                    onNextAction?.();
+                  }}
                   className="inline-flex items-center gap-1.5 rounded-xl bg-[#0B7A53] hover:bg-[#096444] px-4 py-2.5 text-xs sm:text-sm font-extrabold text-white disabled:opacity-40 cursor-pointer"
                 >
                   <span>

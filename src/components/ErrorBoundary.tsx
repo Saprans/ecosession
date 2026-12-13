@@ -5,6 +5,7 @@ import {
   formatErrorTicket,
   generateClientErrorCode,
 } from '../utils/apiClient';
+import { isChunkLoadError, triggerSafeChunkReload } from '../utils/lazyWithRetry';
 
 interface ErrorBoundaryState {
   hasError: boolean;
@@ -32,6 +33,10 @@ export class ErrorBoundary extends React.Component<
   }
 
   componentDidCatch(error: Error, info: React.ErrorInfo): void {
+    // Auto-recover seamlessly if a stale tab hit a post-deploy replaced JS chunk
+    if (isChunkLoadError(error) && triggerSafeChunkReload()) {
+      return;
+    }
     void apiReportError(
       'runtime',
       error?.message || 'React runtime crash',
