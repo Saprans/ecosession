@@ -179,6 +179,11 @@ export interface StudyProgress {
   answeredCorrectIds: string[];
   mistakeIds: string[];
   masteredCardIds?: string[];
+  answeredTotal?: number;
+  correctTotal?: number;
+  lectureTimeSec?: Record<number, number>;
+  lectureViews?: Record<number, number>;
+  simulatorsUsed?: string[];
   bestExamScore: number | null;
   examsTaken: number;
   examHistory?: ExamAttemptRecord[];

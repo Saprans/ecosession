@@ -1,63 +1,79 @@
 @import "tailwindcss";
 
-@theme {
-  --font-display: "Manrope", system-ui, -apple-system, sans-serif;
-  --font-sans: "IBM Plex Sans", system-ui, -apple-system, sans-serif;
-  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
-}
-
 @layer base {
   html {
-    font-family: var(--font-sans);
     scroll-behavior: smooth;
-    background-color: #F7F9F8;
-    color: #0F241D;
-    overflow-x: clip;
     -webkit-tap-highlight-color: transparent;
+    overflow-x: clip;
   }
 
   body {
+    background-color: #f6f8f7;
+    color: #0f172a;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
     overflow-x: clip;
   }
 
-  h1, h2, h3, h4 {
-    font-family: var(--font-display);
-    text-wrap: balance;
-  }
-
-  button, a, input, select {
+  button,
+  a,
+  input,
+  select,
+  summary {
     touch-action: manipulation;
   }
 
-  /* Custom accessible range slider styling for mobile touch and desktop */
-  input[type="range"] {
-    accent-color: #0B7A53;
+  input[type='range'] {
     min-height: 28px;
   }
 
-  input[type="range"]::-webkit-slider-thumb {
+  input[type='range']::-webkit-slider-thumb {
+    width: 20px;
+    height: 20px;
+  }
+
+  input[type='range']::-moz-range-thumb {
     width: 20px;
     height: 20px;
   }
 }
 
-.tabular-nums {
-  font-variant-numeric: tabular-nums;
-}
-
 .no-scrollbar {
-  -ms-overflow-style: none;
   scrollbar-width: none;
+  -ms-overflow-style: none;
 }
 
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
 
+/* Magic UI inspired CSS-only BorderBeam animation */
+@keyframes eco-beam-rotate {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+.eco-border-beam-mask {
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  overflow: hidden;
+}
+
+.eco-border-beam-spin {
+  position: absolute;
+  inset: -40%;
+  width: 180%;
+  height: 180%;
+  animation: eco-beam-rotate 7s linear infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+  .eco-border-beam-spin {
+    animation: none;
   }
 }

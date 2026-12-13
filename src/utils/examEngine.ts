@@ -14,6 +14,11 @@ export const DEFAULT_PROGRESS: StudyProgress = {
   answeredCorrectIds: [],
   mistakeIds: [],
   masteredCardIds: [],
+  answeredTotal: 0,
+  correctTotal: 0,
+  lectureTimeSec: {},
+  lectureViews: {},
+  simulatorsUsed: [],
   bestExamScore: null,
   examsTaken: 0,
   examHistory: [],
@@ -23,6 +28,18 @@ export const DEFAULT_PROGRESS: StudyProgress = {
   lastSim: 'tolerance',
   updatedAt: 0,
 };
+
+function sanitizeLectureNumberMap(raw: unknown): Record<number, number> {
+  if (!raw || typeof raw !== 'object') return {};
+  const out: Record<number, number> = {};
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    const id = Number(k);
+    if (Number.isInteger(id) && id >= 1 && id <= 15 && typeof v === 'number' && Number.isFinite(v) && v >= 0) {
+      out[id] = Math.trunc(v);
+    }
+  }
+  return out;
+}
 
 const VALID_SECTIONS = new Set<AppSection>(['lectures', 'simulations', 'logic', 'quiz']);
 const VALID_SIMS = new Set<SimulationId>(['tolerance', 'population', 'pyramid', 'biosphere', 'scrubber']);
@@ -146,6 +163,17 @@ export function sanitizeProgress(raw: unknown): StudyProgress | null {
     masteredCardIds: Array.isArray(parsed.masteredCardIds)
       ? uniqueStrings(parsed.masteredCardIds)
       : [],
+    answeredTotal:
+      typeof parsed.answeredTotal === 'number' && Number.isFinite(parsed.answeredTotal)
+        ? Math.max(0, Math.trunc(parsed.answeredTotal))
+        : 0,
+    correctTotal:
+      typeof parsed.correctTotal === 'number' && Number.isFinite(parsed.correctTotal)
+        ? Math.max(0, Math.trunc(parsed.correctTotal))
+        : 0,
+    lectureTimeSec: sanitizeLectureNumberMap(parsed.lectureTimeSec),
+    lectureViews: sanitizeLectureNumberMap(parsed.lectureViews),
+    simulatorsUsed: Array.isArray(parsed.simulatorsUsed) ? uniqueStrings(parsed.simulatorsUsed) : [],
     bestExamScore:
       typeof parsed.bestExamScore === 'number' && Number.isFinite(parsed.bestExamScore)
         ? Math.max(0, Math.min(100, Math.trunc(parsed.bestExamScore)))
@@ -217,6 +245,8 @@ export function recordQuestionOutcome(
     ...progress,
     answeredCorrectIds: Array.from(correctSet),
     mistakeIds: Array.from(mistakeSet),
+    answeredTotal: (progress.answeredTotal ?? 0) + 1,
+    correctTotal: (progress.correctTotal ?? 0) + (isCorrect ? 1 : 0),
     updatedAt: Date.now(),
   };
 }
@@ -273,12 +303,31 @@ export function mergeProgress(base: StudyProgress, incoming: StudyProgress): Stu
       ? incoming.activeQuiz
       : base.activeQuiz;
 
+  const mergedTimeSec: Record<number, number> = { ...(base.lectureTimeSec ?? {}) };
+  for (const [k, v] of Object.entries(incoming.lectureTimeSec ?? {})) {
+    const id = Number(k);
+    mergedTimeSec[id] = Math.max(mergedTimeSec[id] ?? 0, v);
+  }
+  const mergedViews: Record<number, number> = { ...(base.lectureViews ?? {}) };
+  for (const [k, v] of Object.entries(incoming.lectureViews ?? {})) {
+    const id = Number(k);
+    mergedViews[id] = Math.max(mergedViews[id] ?? 0, v);
+  }
+  const mergedSims = Array.from(
+    new Set([...(base.simulatorsUsed ?? []), ...(incoming.simulatorsUsed ?? [])]),
+  );
+
   return {
     ...base,
     completedLectures: Array.from(completedSet).sort((a, b) => a - b),
     answeredCorrectIds: Array.from(correctSet),
     mistakeIds: Array.from(mistakeSet),
     masteredCardIds: Array.from(masteredSet),
+    answeredTotal: Math.max(base.answeredTotal ?? 0, incoming.answeredTotal ?? 0),
+    correctTotal: Math.max(base.correctTotal ?? 0, incoming.correctTotal ?? 0),
+    lectureTimeSec: mergedTimeSec,
+    lectureViews: mergedViews,
+    simulatorsUsed: mergedSims,
     bestExamScore,
     examsTaken: Math.max(base.examsTaken, incoming.examsTaken),
     examHistory: Array.from(historyMap.values()).slice(0, 10),
