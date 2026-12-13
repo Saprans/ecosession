@@ -25,11 +25,13 @@ export default function App() {
   const [serverProgress, setServerProgress] = useState<
     StudyProgress | Record<string, unknown> | undefined
   >(undefined);
+  const [serverTodayStudySeconds, setServerTodayStudySeconds] = useState<number>(0);
 
   const handleAuthenticated = useCallback((resp: AuthSessionResponse) => {
     if (!resp.ok || !resp.user) return;
     setUser(resp.user);
     setServerProgress(resp.progress);
+    setServerTodayStudySeconds(resp.metrics?.todayStudySeconds ?? 0);
     setAuthReason(null);
     setAuthState('auth');
   }, []);
@@ -37,6 +39,7 @@ export default function App() {
   const handleSignedOut = useCallback((reason?: string | null) => {
     setUser(null);
     setServerProgress(undefined);
+    setServerTodayStudySeconds(0);
     setAuthReason(reason ?? null);
     setAuthState('unauth');
   }, []);
@@ -96,6 +99,7 @@ export default function App() {
       <StudyWorkspace
         user={user}
         initialServerProgress={serverProgress}
+        initialTodayStudySeconds={serverTodayStudySeconds}
         onSignedOut={handleSignedOut}
       />
     </Suspense>

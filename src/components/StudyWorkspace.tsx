@@ -169,6 +169,7 @@ function readRestoreSpot(userId: string): RestoreSpot | null {
 interface StudyWorkspaceProps {
   user: AuthUser;
   initialServerProgress?: StudyProgress | Record<string, unknown>;
+  initialTodayStudySeconds?: number;
   onSignedOut: (reason?: string | null) => void;
 }
 
@@ -182,6 +183,7 @@ const TabFallback: React.FC = () => (
 export const StudyWorkspace: React.FC<StudyWorkspaceProps> = ({
   user,
   initialServerProgress,
+  initialTodayStudySeconds = 0,
   onSignedOut,
 }) => {
   const initialMerged = useMemo(() => {
@@ -612,6 +614,7 @@ export const StudyWorkspace: React.FC<StudyWorkspaceProps> = ({
       } else if (nextSection === 'simulations') {
         queueEvent('sim_open', `Открыл(а) симулятор: ${simId ?? activeSim}`);
       }
+      triggerGratitudeRef.current();
     }
     scrollToTop();
   };
@@ -634,6 +637,7 @@ export const StudyWorkspace: React.FC<StudyWorkspaceProps> = ({
       }),
       12000,
     );
+    triggerGratitudeRef.current();
   };
 
   const handleToggleLectureCompleted = (lectureId: number) => {
@@ -647,6 +651,9 @@ export const StudyWorkspace: React.FC<StudyWorkspaceProps> = ({
       { lectureId, completed: !wasDone },
     );
     updateProgress((prev) => toggleLectureCompleted(prev, lectureId), 2000);
+    if (!wasDone) {
+      triggerGratitudeRef.current();
+    }
   };
 
   const handleRecordAnswer = (questionId: string, isCorrect: boolean) => {
@@ -656,6 +663,7 @@ export const StudyWorkspace: React.FC<StudyWorkspaceProps> = ({
   const handleToggleCardMastered = (cardId: string, mastered: boolean) => {
     if (mastered) {
       queueEvent('card_mastered', `Выучил(а) флеш-карточку ${cardId}`, { cardId });
+      triggerGratitudeRef.current();
     }
     updateProgress((prev) => toggleCardMastered(prev, cardId, mastered), 4500);
   };
@@ -708,6 +716,7 @@ export const StudyWorkspace: React.FC<StudyWorkspaceProps> = ({
       }),
       12000,
     );
+    triggerGratitudeRef.current();
     scrollToTop();
   };
 
@@ -753,9 +762,12 @@ export const StudyWorkspace: React.FC<StudyWorkspaceProps> = ({
   };
 
   // Local 15-minute active study tracker for the WhatsApp gratitude popup (0 server calls!)
+  // Seeded with server todayStudySeconds so students who already studied 15+ min before reloading
+  // don't have to restart the 15-minute clock from zero!
   const gratitudeReadyRef = useRef<boolean>(false);
   const gratitudeShownThisTabRef = useRef<boolean>(false);
   const gratitudeIsPreviewRef = useRef<boolean>(false);
+  const triggerGratitudeRef = useRef<() => void>(() => {});
 
   const recordStickerEvent = useCallback(
     (
@@ -784,6 +796,7 @@ export const StudyWorkspace: React.FC<StudyWorkspaceProps> = ({
     const statusKey = `ecosess_gratitude_status_${user.id}`;
 
     const isEligible = (): boolean => {
+      if ((progressRef.current.stickerStats?.gratitudeAccepted ?? 0) > 0) return false;
       try {
         const st = window.localStorage.getItem(statusKey);
         if (st === 'sent') return false;
@@ -799,10 +812,10 @@ export const StudyWorkspace: React.FC<StudyWorkspaceProps> = ({
       return true;
     };
 
-    let elapsed = 0;
+    let elapsed = Math.max(0, Math.round(initialTodayStudySeconds || 0));
     try {
       const saved = Number(window.localStorage.getItem(activeKey) || '0');
-      if (Number.isFinite(saved) && saved > 0) elapsed = saved;
+      if (Number.isFinite(saved) && saved > elapsed) elapsed = saved;
     } catch {
       // ignore
     }
@@ -828,7 +841,7 @@ export const StudyWorkspace: React.FC<StudyWorkspaceProps> = ({
     }, 5000);
 
     return () => window.clearInterval(tickId);
-  }, [user.id]);
+  }, [user.id, initialTodayStudySeconds]);
 
   const handleUserNextAction = useCallback(() => {
     if (gratitudeReadyRef.current && !gratitudeShownThisTabRef.current) {
@@ -844,6 +857,10 @@ export const StudyWorkspace: React.FC<StudyWorkspaceProps> = ({
       );
     }
   }, [recordStickerEvent]);
+
+  useEffect(() => {
+    triggerGratitudeRef.current = handleUserNextAction;
+  }, [handleUserNextAction]);
 
   const handleGratitudeAccept = () => {
     setGratitudeOpen(false);
