@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { motion } from 'motion/react';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   CheckCircle2,
   XCircle,
@@ -7,7 +7,6 @@ import {
   Clock,
   RotateCcw,
   ArrowRight,
-  Award,
   BookOpen,
   Languages,
   ChevronDown,
@@ -78,6 +77,7 @@ export function QuizEngineView({
   const [ruPeekOpen, setRuPeekOpen] = useState<boolean>(false);
   const [mobileMapOpen, setMobileMapOpen] = useState<boolean>(false);
   const [autoSubmittedByTimer, setAutoSubmittedByTimer] = useState<boolean>(false);
+  const [questionStareSec, setQuestionStareSec] = useState<number>(0);
 
   const hydratedRef = useRef<boolean>(false);
   const lastNonceRef = useRef<number>(0);
@@ -286,6 +286,21 @@ export function QuizEngineView({
 
   const currentQuestion = questions[currentIdx];
   const answeredCount = Object.keys(answers).length;
+  const isCurrentAnswered = currentQuestion ? answers[currentQuestion.id] !== undefined : false;
+
+  // Per-question hesitation counter: triggers IShowSpeed "*watches*" above question after 20s!
+  useEffect(() => {
+    setQuestionStareSec(0);
+    if (submitted || !currentQuestion || isCurrentAnswered) return;
+    const id = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        setQuestionStareSec((s) => s + 1);
+      }
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [currentQuestion?.id, submitted, isCurrentAnswered]);
+
+  const showSpeedStare = !submitted && Boolean(currentQuestion) && !isCurrentAnswered && questionStareSec >= 20;
 
   const handleSelectOption = (optionIndex: number) => {
     if (!currentQuestion || submitted) return;
@@ -890,6 +905,51 @@ export function QuizEngineView({
                 )}
               </div>
 
+              {/* IShowSpeed "*watches*" pops in above the question when student hesitates >= 20s */}
+              <AnimatePresence>
+                {showSpeedStare && (
+                  <motion.div
+                    initial={{ opacity: 0, y: -10, scale: 0.96 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: -8, scale: 0.96 }}
+                    transition={{ type: 'spring', stiffness: 320, damping: 26 }}
+                    className="rounded-xl border border-amber-300/70 bg-gradient-to-r from-[#FFFBEB] via-white to-[#FEF3C7]/60 p-2.5 sm:p-3 flex items-center gap-3 shadow-xs"
+                  >
+                    <StickerVideo
+                      id="speed-watch"
+                      alt="Долгое раздумье над вопросом"
+                      className="w-14 h-14 sm:w-16 sm:h-16 shrink-0 border border-amber-300/80 shadow-2xs"
+                      rounded="rounded-xl"
+                    />
+                    <div className="min-w-0 flex-1 space-y-0.5">
+                      <div className="flex items-center gap-2">
+                        <span className="inline-flex items-center rounded-full bg-amber-500/15 border border-amber-500/30 px-2 py-0.5 font-mono text-[10px] font-extrabold text-amber-900 tabular-nums">
+                          {questionStareSec} {lang === 'ru' ? 'сек' : 'сек'}
+                        </span>
+                        <span className="text-[10.5px] font-extrabold uppercase tracking-wide text-amber-800">
+                          {questionStareSec >= 40
+                            ? lang === 'ru'
+                              ? 'Подозрительно долго...'
+                              : 'Тым ұзақ ойландың...'
+                            : lang === 'ru'
+                              ? 'Ну что там?'
+                              : 'Қайсысы екен?'}
+                        </span>
+                      </div>
+                      <p className="text-xs sm:text-[13px] font-bold text-[#0F241D] leading-snug">
+                        {questionStareSec >= 40
+                          ? lang === 'ru'
+                            ? 'Уже больше 40 секунд… ты там ответ гуглишь или просто завис? 🤨'
+                            : '40 секундтан асты… шпора іздеп кетпедің бе, әлде ойланып қатып қалдың ба? 🤨'
+                          : lang === 'ru'
+                            ? 'Долговато думаешь… выбираешь между B и C? 👀'
+                            : 'Көп ойланып қалдың ғой… B ма, әлде C ма? 👀'}
+                      </p>
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+
               {/* Question Prompt */}
               <div className="space-y-1.5">
                 <h2 className="text-base sm:text-xl font-bold text-[#0F241D] leading-snug">
@@ -1084,23 +1144,7 @@ export function QuizEngineView({
                 })}
               </div>
 
-              <div className="border-t border-[#DCE5E0] pt-3.5 text-xs text-[#4A5F57] space-y-3">
-                {mode === 'exam' && (
-                  <div className="rounded-xl border border-[#DCE5E0] bg-[#FAFDFB] p-2.5 flex items-center gap-2.5">
-                    <StickerVideo
-                      id="speed-watch"
-                      alt="Экзаменатор наблюдает"
-                      className="w-14 h-14 shrink-0 border border-[#DCE5E0]"
-                      rounded="rounded-xl"
-                    />
-                    <p className="text-[11.5px] font-semibold text-[#0F241D] leading-snug">
-                      {lang === 'ru'
-                        ? 'Экзаменатор смотрит, как ты выбираешь между B и C… и еле держится 👀'
-                        : 'Емтихан комиссиясы сенің B мен C арасында ойланып отырғаныңа қарап тұр… шпора ашпа 🤫'}
-                    </p>
-                  </div>
-                )}
-
+              <div className="border-t border-[#DCE5E0] pt-3.5 text-xs text-[#4A5F57] space-y-2">
                 <p>
                   {mode === 'exam'
                     ? lang === 'ru'
