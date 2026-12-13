@@ -17,10 +17,11 @@ interface StickerVideoProps {
 
 /**
  * Lightweight, universally compatible animated sticker player.
- * Uses dual WebM + H.264 MP4 sources with muted/loop/playsInline so every sticker
- * animates smoothly on iOS Safari, Android Chrome, and Desktop without wasting bandwidth
- * (only fetched when mounted).
+ * Uses H.264 MP4 first (hardware-decoded 24-30 FPS on iOS Safari, Android, and Desktop)
+ * with VP9 WebM fallback and cache-busted URLs so updated smooth encodes load immediately.
  */
+const STICKER_MEDIA_VER = '24fps';
+
 export function StickerVideo({
   id,
   alt,
@@ -37,13 +38,17 @@ export function StickerVideo({
       loop
       muted
       playsInline
-      preload="metadata"
+      preload="auto"
       aria-label={alt}
       onError={() => setErrored(true)}
       className={`object-cover select-none pointer-events-none bg-[#ECFDF5] ${rounded} ${className}`}
     >
-      <source src={`/media/stickers/${id}.webm`} type="video/webm" />
-      <source src={`/media/stickers/${id}.mp4`} type="video/mp4" />
+      <source src={`/media/stickers/${id}.mp4?v=${STICKER_MEDIA_VER}`} type="video/mp4" />
+      <source
+        src={`/media/stickers/${id}.webm?v=${STICKER_MEDIA_VER}`}
+        type="video/webm"
+        onError={() => setErrored(true)}
+      />
     </video>
   );
 }
