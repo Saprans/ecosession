@@ -751,7 +751,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({ currentU
                           <div className="text-xs font-extrabold text-slate-700 mb-2">
                             Карта 15 лекций (зелёная — пройдена, янтарная — читает сейчас, синяя — открывала)
                           </div>
-                          <div className="grid grid-cols-5 sm:grid-cols-15 gap-1.5">
+                          <div className="grid grid-cols-5 lg:grid-cols-[repeat(15,minmax(0,1fr))] gap-1.5">
                             {LECTURES.map((lec) => {
                               const done = completedSet.has(lec.id);
                               const isCurrent = u.latestSession?.currentLectureId === lec.id;

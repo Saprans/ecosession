@@ -40,9 +40,17 @@ function ecoLocalApiPlugin(env: Record<string, string>): Plugin {
           });
           const webRes = await handleEcoRequest(webReq);
           res.statusCode = webRes.status;
+          const setCookies = typeof webRes.headers.getSetCookie === 'function'
+            ? webRes.headers.getSetCookie()
+            : [];
           webRes.headers.forEach((value, key) => {
-            res.setHeader(key, value);
+            if (key.toLowerCase() !== 'set-cookie') {
+              res.setHeader(key, value);
+            }
           });
+          if (setCookies.length > 0) {
+            res.setHeader('Set-Cookie', setCookies);
+          }
           const ab = await webRes.arrayBuffer();
           res.end(Buffer.from(ab));
         } catch (err) {

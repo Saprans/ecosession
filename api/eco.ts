@@ -1,7 +1,33 @@
 import { createHash, randomBytes } from 'node:crypto';
 
 const SESSION_COOKIE = 'ecosess_sid';
+const HAS_SESSION_COOKIE = 'ecosess_has';
 const SESSION_MAX_AGE_SEC = 60 * 60 * 24 * 90; // 90 days persistent session
+const MAX_BODY_BYTES = 128 * 1024; // 128 KB max JSON payload
+
+// Lightweight per-instance sliding window rate limiter to prevent spam/brute-force
+const rateBuckets = new Map<string, number[]>();
+
+function isRateLimited(bucketKey: string, maxRequests: number, windowMs: number): boolean {
+  const now = Date.now();
+  const cutoff = now - windowMs;
+  const timestamps = (rateBuckets.get(bucketKey) || []).filter((t) => t > cutoff);
+  if (timestamps.length >= maxRequests) {
+    rateBuckets.set(bucketKey, timestamps);
+    return true;
+  }
+  timestamps.push(now);
+  rateBuckets.set(bucketKey, timestamps);
+  // Prevent unbounded memory growth if many unique IPs hit a warm instance
+  if (rateBuckets.size > 500) {
+    for (const [k, vals] of rateBuckets) {
+      if (vals.length === 0 || vals[vals.length - 1] <= cutoff) {
+        rateBuckets.delete(k);
+      }
+    }
+  }
+  return false;
+}
 
 interface DeviceInfo {
   deviceType: 'mobile' | 'tablet' | 'desktop';
@@ -60,16 +86,13 @@ function isSecureRequest(req: Request): boolean {
   }
 }
 
-function buildSessionCookie(token: string, secure: boolean, maxAge = SESSION_MAX_AGE_SEC): string {
-  const parts = [
-    `${SESSION_COOKIE}=${encodeURIComponent(token)}`,
-    'Path=/',
-    'HttpOnly',
-    'SameSite=Lax',
-    `Max-Age=${maxAge}`,
-  ];
-  if (secure) parts.push('Secure');
-  return parts.join('; ');
+function buildAuthCookies(token: string, secure: boolean, clear = false): string[] {
+  const maxAge = clear ? 0 : SESSION_MAX_AGE_SEC;
+  const secFlag = secure ? '; Secure' : '';
+  const sidCookie = `${SESSION_COOKIE}=${clear ? '' : encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${secFlag}`;
+  // Non-sensitive presence flag so unauthenticated visitors & crawlers skip /api/auth/me (0 invocations!)
+  const flagCookie = `${HAS_SESSION_COOKIE}=${clear ? '' : '1'}; Path=/; SameSite=Lax; Max-Age=${maxAge}${secFlag}`;
+  return [sidCookie, flagCookie];
 }
 
 function extractClientIp(req: Request): string {
@@ -180,30 +203,42 @@ async function callSupabaseRpc<T = Record<string, unknown>>(
   }
 }
 
-async function parseJsonBody(req: Request): Promise<Record<string, unknown>> {
+async function parseJsonBody(
+  req: Request,
+): Promise<{ ok: true; data: Record<string, unknown> } | { ok: false; tooLarge: true }> {
+  const contentLen = Number(req.headers.get('content-length') || '0');
+  if (Number.isFinite(contentLen) && contentLen > MAX_BODY_BYTES) {
+    return { ok: false, tooLarge: true };
+  }
   const text = await req.text();
-  if (!text) return {};
+  if (text.length > MAX_BODY_BYTES) {
+    return { ok: false, tooLarge: true };
+  }
+  if (!text) return { ok: true, data: {} };
   try {
     const parsed = JSON.parse(text);
-    return parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : {};
+    return {
+      ok: true,
+      data: parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : {},
+    };
   } catch {
-    return {};
+    return { ok: true, data: {} };
   }
 }
 
 function jsonResponse(
   body: Record<string, unknown>,
   status = 200,
-  extraHeaders: Record<string, string> = {},
+  setCookies: string[] = [],
 ): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: {
-      'Content-Type': 'application/json; charset=utf-8',
-      'Cache-Control': 'no-store, no-cache, must-revalidate',
-      ...extraHeaders,
-    },
+  const headers = new Headers({
+    'Content-Type': 'application/json; charset=utf-8',
+    'Cache-Control': 'no-store, no-cache, must-revalidate',
   });
+  for (const cookie of setCookies) {
+    headers.append('Set-Cookie', cookie);
+  }
+  return new Response(JSON.stringify(body), { status, headers });
 }
 
 function resolveRoute(req: Request): string {
@@ -221,6 +256,7 @@ export async function handleEcoRequest(req: Request): Promise<Response> {
   const cookies = parseCookies(req.headers.get('cookie'));
   const rawToken = cookies[SESSION_COOKIE] || '';
   const tokenHash = rawToken ? sha256Hex(rawToken) : '';
+  const clientIp = extractClientIp(req);
 
   if (method === 'OPTIONS') {
     return new Response(null, { status: 204 });
@@ -237,9 +273,24 @@ export async function handleEcoRequest(req: Request): Promise<Response> {
     }
 
     if (route === 'auth/login' && method === 'POST') {
-      const body = await parseJsonBody(req);
-      const username = typeof body.username === 'string' ? body.username.trim() : '';
-      const password = typeof body.password === 'string' ? body.password : '';
+      if (isRateLimited(`login:${clientIp}`, 15, 5 * 60 * 1000)) {
+        return jsonResponse(
+          {
+            ok: false,
+            reason: 'rate_limited',
+            errorCode: makeErrorCode('RATE'),
+          },
+          429,
+        );
+      }
+
+      const parsed = await parseJsonBody(req);
+      if (!parsed.ok) {
+        return jsonResponse({ ok: false, reason: 'payload_too_large', errorCode: makeErrorCode('413') }, 413);
+      }
+      const body = parsed.data;
+      const username = typeof body.username === 'string' ? body.username.trim().slice(0, 64) : '';
+      const password = typeof body.password === 'string' ? body.password.slice(0, 128) : '';
       const screenSize = typeof body.screenSize === 'string' ? body.screenSize : undefined;
 
       const newToken = randomBytes(32).toString('hex');
@@ -273,13 +324,17 @@ export async function handleEcoRequest(req: Request): Promise<Response> {
           metrics: data.metrics,
         },
         200,
-        { 'Set-Cookie': buildSessionCookie(newToken, secure) },
+        buildAuthCookies(newToken, secure, false),
       );
     }
 
     if (route === 'auth/me' && method === 'GET') {
       if (!tokenHash) {
-        return jsonResponse({ ok: false, reason: 'no_session' }, 200);
+        return jsonResponse(
+          { ok: false, reason: 'no_session' },
+          200,
+          cookies[HAS_SESSION_COOKIE] ? buildAuthCookies('', secure, true) : [],
+        );
       }
       const device = extractDeviceInfo(req);
       const data = await callSupabaseRpc<Record<string, unknown>>('eco_rpc_me', {
@@ -293,7 +348,7 @@ export async function handleEcoRequest(req: Request): Promise<Response> {
         return jsonResponse(
           { ok: false, reason: data.reason || 'session_invalid' },
           200,
-          { 'Set-Cookie': buildSessionCookie('', secure, 0) },
+          buildAuthCookies('', secure, true),
         );
       }
 
@@ -306,7 +361,7 @@ export async function handleEcoRequest(req: Request): Promise<Response> {
           metrics: data.metrics,
         },
         200,
-        { 'Set-Cookie': buildSessionCookie(rawToken, secure) },
+        buildAuthCookies(rawToken, secure, false),
       );
     }
 
@@ -314,18 +369,18 @@ export async function handleEcoRequest(req: Request): Promise<Response> {
       if (tokenHash) {
         await callSupabaseRpc('eco_rpc_logout', { p_token_hash: tokenHash });
       }
-      return jsonResponse(
-        { ok: true },
-        200,
-        { 'Set-Cookie': buildSessionCookie('', secure, 0) },
-      );
+      return jsonResponse({ ok: true }, 200, buildAuthCookies('', secure, true));
     }
 
     if (route === 'sync' && method === 'POST') {
       if (!tokenHash) {
-        return jsonResponse({ ok: false, reason: 'no_session' }, 401);
+        return jsonResponse({ ok: false, reason: 'no_session' }, 401, buildAuthCookies('', secure, true));
       }
-      const body = await parseJsonBody(req);
+      const parsed = await parseJsonBody(req);
+      if (!parsed.ok) {
+        return jsonResponse({ ok: false, reason: 'payload_too_large' }, 413);
+      }
+      const body = parsed.data;
       const device = extractDeviceInfo(req);
 
       const data = await callSupabaseRpc<Record<string, unknown>>('eco_rpc_sync', {
@@ -333,7 +388,7 @@ export async function handleEcoRequest(req: Request): Promise<Response> {
         p_progress: body.progress ?? null,
         p_presence: body.presence ?? {},
         p_study_delta_sec: typeof body.studyDeltaSec === 'number' ? Math.round(body.studyDeltaSec) : 0,
-        p_events: Array.isArray(body.events) ? body.events : [],
+        p_events: Array.isArray(body.events) ? body.events.slice(0, 20) : [],
         p_ip: device.ip,
         p_geo_city: device.geoCity,
         p_geo_country: device.geoCountry,
@@ -343,14 +398,21 @@ export async function handleEcoRequest(req: Request): Promise<Response> {
         return jsonResponse(
           { ok: false, reason: data.reason || 'session_invalid' },
           401,
-          { 'Set-Cookie': buildSessionCookie('', secure, 0) },
+          buildAuthCookies('', secure, true),
         );
       }
       return jsonResponse(data, 200);
     }
 
     if (route === 'error-report' && method === 'POST') {
-      const body = await parseJsonBody(req);
+      if (isRateLimited(`err:${clientIp}`, 10, 10 * 60 * 1000)) {
+        return jsonResponse({ ok: true, errorCode: makeErrorCode('RATE') }, 200);
+      }
+      const parsed = await parseJsonBody(req);
+      if (!parsed.ok) {
+        return jsonResponse({ ok: false, reason: 'payload_too_large' }, 413);
+      }
+      const body = parsed.data;
       const device = extractDeviceInfo(req);
       const errorCode =
         typeof body.errorCode === 'string' && body.errorCode.trim()
@@ -387,7 +449,11 @@ export async function handleEcoRequest(req: Request): Promise<Response> {
       if (!tokenHash) {
         return jsonResponse({ ok: false, reason: 'forbidden' }, 403);
       }
-      const body = await parseJsonBody(req);
+      const parsed = await parseJsonBody(req);
+      if (!parsed.ok) {
+        return jsonResponse({ ok: false, reason: 'payload_too_large' }, 413);
+      }
+      const body = parsed.data;
       const action = typeof body.action === 'string' ? body.action : '';
       const payload = body.payload && typeof body.payload === 'object' ? body.payload : {};
 

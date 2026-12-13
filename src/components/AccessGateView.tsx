@@ -44,6 +44,7 @@ export const AccessGateView: React.FC<AccessGateViewProps> = ({
   const [gateCode] = useState(() => generateClientErrorCode('503'));
   const [videoFallback, setVideoFallback] = useState(false);
   const [shakeTick, setShakeTick] = useState(0);
+  const reportedCodesRef = React.useRef<Set<string>>(new Set());
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -74,8 +75,11 @@ export const AccessGateView: React.FC<AccessGateViewProps> = ({
     }
     setCopiedCode(code);
     window.setTimeout(() => setCopiedCode(null), 2600);
-    // Silently log manual gate report so Zhantas sees it too
-    void apiReportError('manual', reason, { source: 'access_gate' }, code);
+    // Log manual gate report at most once per code to avoid spamming Vercel/Supabase
+    if (!reportedCodesRef.current.has(code)) {
+      reportedCodesRef.current.add(code);
+      void apiReportError('manual', reason, { source: 'access_gate' }, code);
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -104,6 +108,8 @@ export const AccessGateView: React.FC<AccessGateViewProps> = ({
     setShakeTick((t) => t + 1);
     if (resp.reason === 'account_disabled') {
       setErrorMsg('Сорри, аккаунт отключён администратором. Страница увы не робит.');
+    } else if (resp.reason === 'rate_limited') {
+      setErrorMsg('Көп рет қате жаздың — 5 минуттан кейін қайталап көр.');
     } else if (resp.reason === 'network_error') {
       setErrorMsg('Серверге қосылу мүмкін болмады. Интернетті тексер немесе кодты Жантасқа жібер.');
     } else {
