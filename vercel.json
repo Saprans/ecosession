@@ -3,6 +3,11 @@
   "framework": "vite",
   "fluid": true,
   "regions": ["fra1"],
+  "functions": {
+    "api/eco.ts": {
+      "maxDuration": 15
+    }
+  },
   "headers": [
     {
       "source": "/assets/(.*)",

@@ -251,6 +251,36 @@ export function recordQuestionOutcome(
   };
 }
 
+export function resolveInitialLectureId(progress: StudyProgress, totalLectures = 15): number {
+  const hasProgress =
+    progress.completedLectures.length > 0 ||
+    Object.keys(progress.lectureViews ?? {}).length > 0 ||
+    Object.keys(progress.lectureTimeSec ?? {}).length > 0;
+
+  if (!hasProgress) {
+    return 1;
+  }
+
+  const lastId =
+    typeof progress.lastLectureId === 'number' &&
+    Number.isInteger(progress.lastLectureId) &&
+    progress.lastLectureId >= 1 &&
+    progress.lastLectureId <= totalLectures
+      ? progress.lastLectureId
+      : 1;
+
+  // If the student finished their last lecture, advance automatically to the next uncompleted one in sequence
+  if (progress.completedLectures.includes(lastId)) {
+    for (let id = 1; id <= totalLectures; id++) {
+      if (!progress.completedLectures.includes(id)) {
+        return id;
+      }
+    }
+  }
+
+  return lastId;
+}
+
 export function toggleLectureCompleted(
   progress: StudyProgress,
   lectureId: number

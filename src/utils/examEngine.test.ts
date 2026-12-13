@@ -20,6 +20,7 @@ import {
   DEFAULT_PROGRESS,
   mergeProgress,
   recordQuestionOutcome,
+  resolveInitialLectureId,
   sanitizeProgress,
   toggleCardMastered,
   toggleLectureCompleted,
@@ -258,4 +259,42 @@ test('deep term breakdowns cover all 15 lectures with 5+ bilingual plain-languag
     }
   }
   assert.ok(totalTerms >= 80, `Expected >= 80 deep terms across 15 lectures, got ${totalTerms}`);
+});
+
+test('resolveInitialLectureId starts at Lecture 1 for fresh accounts and advances sequentially after completion', () => {
+  assert.equal(resolveInitialLectureId(DEFAULT_PROGRESS), 1);
+  assert.equal(resolveInitialLectureId({ ...DEFAULT_PROGRESS, lastLectureId: 3 }), 1);
+
+  // Student completed Lecture 1 -> opens Lecture 2 automatically next time
+  assert.equal(
+    resolveInitialLectureId({
+      ...DEFAULT_PROGRESS,
+      completedLectures: [1],
+      lastLectureId: 1,
+      lectureViews: { 1: 1 },
+    }),
+    2,
+  );
+
+  // Student completed Lectures 1 and 2 -> opens Lecture 3 automatically
+  assert.equal(
+    resolveInitialLectureId({
+      ...DEFAULT_PROGRESS,
+      completedLectures: [1, 2],
+      lastLectureId: 2,
+      lectureViews: { 1: 1, 2: 1 },
+    }),
+    3,
+  );
+
+  // Student is in the middle of reading Lecture 4 (not completed yet) -> resumes Lecture 4
+  assert.equal(
+    resolveInitialLectureId({
+      ...DEFAULT_PROGRESS,
+      completedLectures: [1, 2, 3],
+      lastLectureId: 4,
+      lectureViews: { 4: 1 },
+    }),
+    4,
+  );
 });

@@ -32,6 +32,7 @@ import {
   DEFAULT_PROGRESS,
   mergeProgress,
   recordQuestionOutcome,
+  resolveInitialLectureId,
   sanitizeProgress,
   toggleCardMastered,
   toggleLectureCompleted,
@@ -67,7 +68,7 @@ type ViewSection = AppSection | 'admin';
 type LangPreference = 'dual' | 'kz' | 'ru';
 
 const LANG_STORAGE_KEY = 'ecosessiya_lang_v3';
-const HEARTBEAT_MS = 90_000; // 90s while actively interacting (matches 3m admin online window)
+const HEARTBEAT_MS = 120_000; // 120s while actively interacting (within 3m admin online window, minimal CPU)
 const IDLE_CUTOFF_MS = 3 * 60 * 1000; // Pause heartbeats completely if AFK > 3 min
 
 const STEP_LABELS: Record<LectureStepId, string> = {
@@ -143,7 +144,13 @@ export const StudyWorkspace: React.FC<StudyWorkspaceProps> = ({
   onSignedOut,
 }) => {
   const initialMerged = useMemo(() => {
-    const serverProg = sanitizeProgress(initialServerProgress) ?? { ...DEFAULT_PROGRESS };
+    const serverProg = sanitizeProgress(initialServerProgress);
+    if (!serverProg) {
+      // Fresh user or admin-reset account -> start cleanly at Lecture 1, do not resurrect stale cache
+      const fresh = { ...DEFAULT_PROGRESS, lastSection: 'lectures' as AppSection, lastLectureId: 1 };
+      saveUserCache(user.id, fresh);
+      return fresh;
+    }
     const cachedProg = loadUserCache(user.id);
     const merged = cachedProg ? mergeProgress(serverProg, cachedProg) : serverProg;
     saveUserCache(user.id, merged);
@@ -155,7 +162,9 @@ export const StudyWorkspace: React.FC<StudyWorkspaceProps> = ({
 
   const [section, setSection] = useState<ViewSection>(initialMerged.lastSection ?? 'lectures');
   const [langPref, setLangPref] = useState<LangPreference>(() => loadSavedLangPref());
-  const [selectedLectureId, setSelectedLectureId] = useState<number>(initialMerged.lastLectureId ?? 1);
+  const [selectedLectureId, setSelectedLectureId] = useState<number>(() =>
+    resolveInitialLectureId(initialMerged, LECTURES.length),
+  );
   const [lectureStep, setLectureStep] = useState<LectureStepId>(1);
   const [activeSim, setActiveSim] = useState<SimulationId>(initialMerged.lastSim ?? 'tolerance');
   const [quizInitialMode, setQuizInitialMode] = useState<QuizMode>(
@@ -383,7 +392,7 @@ export const StudyWorkspace: React.FC<StudyWorkspaceProps> = ({
   }, [flushSync]);
 
   const updateProgress = useCallback(
-    (updater: (prev: StudyProgress) => StudyProgress, syncDelayMs = 5000) => {
+    (updater: (prev: StudyProgress) => StudyProgress, syncDelayMs = 8000) => {
       lastInteractionRef.current = Date.now();
       setProgress((prev) => {
         const next = updater(prev);
