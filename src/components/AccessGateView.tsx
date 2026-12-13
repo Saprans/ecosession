@@ -1,19 +1,19 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   AlertTriangle,
+  ArrowLeft,
   Check,
   Copy,
   Eye,
   EyeOff,
+  HelpCircle,
   KeyRound,
   Loader2,
   Lock,
-  RefreshCw,
   ShieldAlert,
   Sparkles,
   User,
-  X,
 } from 'lucide-react';
 import {
   apiLogin,
@@ -29,37 +29,36 @@ interface AccessGateViewProps {
   initialReason?: string | null;
 }
 
+type GateScreen = 'login' | 'denied';
+
 export const AccessGateView: React.FC<AccessGateViewProps> = ({
   onAuthenticated,
   initialReason,
 }) => {
-  const [loginOpen, setLoginOpen] = useState(false);
+  const [screen, setScreen] = useState<GateScreen>(
+    initialReason === 'account_disabled' ? 'denied' : 'login',
+  );
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [showPwd, setShowPwd] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [errorCode, setErrorCode] = useState<string | null>(null);
+  const [inlineError, setInlineError] = useState<string | null>(null);
+  const [deniedReason, setDeniedReason] = useState<string>(
+    initialReason === 'account_disabled'
+      ? 'Аккаунт уақытша бұғатталған. Доступ отключён администратором.'
+      : 'Жүйеде техникалық қателіктер немесе логин-пароль табылмады. Бет тек жеке доступ берілген қатысушыларға ғана ашылады.',
+  );
+  const [errorCode, setErrorCode] = useState<string>(() => generateClientErrorCode('503'));
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
-  const [gateCode] = useState(() => generateClientErrorCode('503'));
   const [videoFallback, setVideoFallback] = useState(false);
   const [shakeTick, setShakeTick] = useState(0);
   const reportedCodesRef = React.useRef<Set<string>>(new Set());
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setLoginOpen(false);
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, []);
 
   const copyDiagnosticCode = async (code: string, reason: string) => {
     const ticket = formatErrorTicket(code, reason, 'Access Gate / Login');
     try {
       await navigator.clipboard.writeText(ticket);
     } catch {
-      // Fallback textarea copy for older mobile webviews
       const ta = document.createElement('textarea');
       ta.value = ticket;
       ta.style.position = 'fixed';
@@ -75,7 +74,6 @@ export const AccessGateView: React.FC<AccessGateViewProps> = ({
     }
     setCopiedCode(code);
     window.setTimeout(() => setCopiedCode(null), 2600);
-    // Log manual gate report at most once per code to avoid spamming Vercel/Supabase
     if (!reportedCodesRef.current.has(code)) {
       reportedCodesRef.current.add(code);
       void apiReportError('manual', reason, { source: 'access_gate' }, code);
@@ -86,14 +84,13 @@ export const AccessGateView: React.FC<AccessGateViewProps> = ({
     e.preventDefault();
     const cleanUser = username.trim();
     if (!cleanUser || !password) {
-      setErrorMsg('Логин мен парольді толтыр!');
+      setInlineError('Логин мен парольді толтыр!');
       setShakeTick((t) => t + 1);
       return;
     }
 
     setSubmitting(true);
-    setErrorMsg(null);
-    setErrorCode(null);
+    setInlineError(null);
 
     const resp = await apiLogin(cleanUser, password);
     setSubmitting(false);
@@ -105,21 +102,37 @@ export const AccessGateView: React.FC<AccessGateViewProps> = ({
 
     const code = resp.errorCode || generateClientErrorCode('AUTH');
     setErrorCode(code);
-    setShakeTick((t) => t + 1);
-    if (resp.reason === 'account_disabled') {
-      setErrorMsg('Сорри, аккаунт отключён администратором. Страница увы не робит.');
-    } else if (resp.reason === 'rate_limited') {
-      setErrorMsg('Көп рет қате жаздың — 5 минуттан кейін қайталап көр.');
-    } else if (resp.reason === 'network_error') {
-      setErrorMsg('Серверге қосылу мүмкін болмады. Интернетті тексер немесе кодты Жантасқа жібер.');
-    } else {
-      setErrorMsg('Сорри, мұндай логин/пароль жоқ — страница увы не робит.');
+
+    if (resp.reason === 'rate_limited') {
+      setShakeTick((t) => t + 1);
+      setInlineError('Көп рет қате жаздың — 5 минуттан кейін қайталап көр.');
+      return;
     }
+
+    if (resp.reason === 'network_error') {
+      setShakeTick((t) => t + 1);
+      setInlineError('Серверге қосылу мүмкін болмады. Интернетті тексер немесе кодты Жантасқа жібер.');
+      return;
+    }
+
+    if (resp.reason === 'account_disabled') {
+      setDeniedReason(
+        'Аккаунт уақытша өшірілген · Доступ приостановлен администратором.',
+      );
+      setScreen('denied');
+      return;
+    }
+
+    // Wrong / non-existent account -> show the "Сорри, страница увы не робит" 503 screen
+    setDeniedReason(
+      'Мұндай логин-пароль табылмады немесе саған доступ ашылмаған. Егер қате теріп қойсаң — қайта кіріп көр.',
+    );
+    setScreen('denied');
   };
 
   return (
     <div className="relative min-h-[100dvh] w-full overflow-hidden bg-[#080d0c] text-slate-100 flex flex-col justify-between selection:bg-emerald-500/30 selection:text-emerald-200">
-      {/* Subtle architectural botanical-slate ambient grid & soft spotlights */}
+      {/* Subtle botanical-slate ambient grid & spotlights */}
       <div
         aria-hidden="true"
         className="pointer-events-none fixed inset-0 opacity-[0.22]"
@@ -131,175 +144,58 @@ export const AccessGateView: React.FC<AccessGateViewProps> = ({
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed -top-40 left-1/2 -translate-x-1/2 h-[420px] w-[620px] rounded-full bg-emerald-500/12 blur-[120px]"
+        className="pointer-events-none fixed -top-36 left-1/2 -translate-x-1/2 h-[380px] w-[580px] rounded-full bg-emerald-500/14 blur-[115px]"
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed -bottom-32 right-0 h-[340px] w-[420px] rounded-full bg-amber-500/10 blur-[110px]"
+        className="pointer-events-none fixed -bottom-32 right-0 h-[300px] w-[380px] rounded-full bg-amber-500/10 blur-[105px]"
       />
 
-      {/* Minimal top status bar */}
+      {/* Minimal top status pill */}
       <header className="relative z-10 w-full max-w-4xl mx-auto px-4 pt-4 sm:pt-6 flex items-center justify-between gap-3">
         <div className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 backdrop-blur-md">
-          <span className="h-2 w-2 rounded-full bg-amber-400 animate-pulse" />
+          <span
+            className={`h-2 w-2 rounded-full animate-pulse ${
+              screen === 'login' ? 'bg-emerald-400' : 'bg-amber-400'
+            }`}
+          />
           <span className="text-[11px] font-bold tracking-wide text-slate-300">
-            STATUS 503 · MAINTENANCE
+            {screen === 'login' ? 'ECOSESSION · PRIVATE' : 'STATUS 503 · ACCESS CLOSED'}
           </span>
         </div>
 
-        <button
-          type="button"
-          onClick={() => {
-            setErrorMsg(null);
-            setErrorCode(null);
-            setLoginOpen(true);
-          }}
-          className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-500/10 px-3.5 py-1.5 text-xs font-bold text-emerald-300 hover:bg-emerald-500/20 hover:text-emerald-200 transition-colors cursor-pointer backdrop-blur-md"
-        >
-          <Lock className="w-3.5 h-3.5" />
-          <span>Кіру</span>
-        </button>
+        {screen === 'denied' && (
+          <button
+            type="button"
+            onClick={() => {
+              setInlineError(null);
+              setScreen('login');
+            }}
+            className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-500/10 px-3.5 py-1.5 text-xs font-bold text-emerald-300 hover:bg-emerald-500/20 transition-colors cursor-pointer backdrop-blur-md"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            <span>Кіру</span>
+          </button>
+        )}
       </header>
 
-      {/* Center decoy / technical error card */}
-      <main className="relative z-10 flex-1 flex items-center justify-center px-4 py-8">
-        <motion.div
-          initial={{ opacity: 0, y: 18, scale: 0.98 }}
-          animate={{ opacity: 1, y: 0, scale: 1 }}
-          transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-          className="relative w-full max-w-md rounded-3xl border border-white/10 bg-slate-950/75 p-5 sm:p-7 shadow-[0_24px_80px_-20px_rgba(0,0,0,0.85)] backdrop-blur-xl"
-        >
-          <BorderBeam colorFrom="#f59e0b" colorTo="#10b981" durationSec={9} />
-
-          {/* Sweating anime tech-error image */}
-          <div className="relative mx-auto w-full max-w-[270px] overflow-hidden rounded-2xl border border-amber-400/30 bg-slate-900 shadow-lg">
-            <img
-              src="/media/tech-error.jpg"
-              alt="Технические ошибки — страница временно недоступна"
-              className="w-full h-auto block object-cover select-none"
-              loading="eager"
-            />
-            <div className="absolute top-2.5 left-2.5 inline-flex items-center gap-1.5 rounded-full bg-slate-950/85 border border-amber-400/40 px-2.5 py-1 text-[10px] font-extrabold text-amber-300 backdrop-blur-md">
-              <AlertTriangle className="w-3 h-3" />
-              <span>ERR 503</span>
-            </div>
-          </div>
-
-          <div className="mt-5 text-center space-y-2">
-            <h1 className="text-2xl sm:text-[26px] font-black tracking-tight text-white leading-tight">
-              Сорри, страница увы не робит
-            </h1>
-            <p className="text-xs sm:text-sm text-slate-400 leading-relaxed">
-              Жүйеде техникалық қателіктер немесе доступ жабық. Бет тек жеке логин-паролі бар қатысушыларға ғана ашылады.
-            </p>
-            {initialReason === 'account_disabled' && (
-              <div className="inline-flex items-center gap-1.5 rounded-xl bg-rose-500/15 border border-rose-500/30 px-3 py-1.5 text-xs font-semibold text-rose-300">
-                <ShieldAlert className="w-3.5 h-3.5 shrink-0" />
-                <span>Аккаунт уақытша бұғатталған · Доступ приостановлен</span>
-              </div>
-            )}
-          </div>
-
-          {/* Diagnostic code strip for quick copy to Zhantas */}
-          <div className="mt-5 rounded-2xl border border-white/10 bg-white/[0.03] p-3 flex items-center justify-between gap-2">
-            <div className="min-w-0">
-              <div className="text-[10px] uppercase tracking-wider font-bold text-slate-500">
-                Қате коды / Error Code
-              </div>
-              <div className="font-mono text-xs font-bold text-amber-300 truncate">
-                {gateCode}
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={() =>
-                copyDiagnosticCode(gateCode, 'Главная страница недоступна (503 / закрытый доступ)')
-              }
-              className="shrink-0 inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.06] hover:bg-white/[0.12] px-3 py-2 text-[11px] font-bold text-slate-200 transition-colors cursor-pointer"
-            >
-              {copiedCode === gateCode ? (
-                <>
-                  <Check className="w-3.5 h-3.5 text-emerald-400" />
-                  <span className="text-emerald-300">Көшірілді!</span>
-                </>
-              ) : (
-                <>
-                  <Copy className="w-3.5 h-3.5 text-slate-400" />
-                  <span>Кодты көшіру</span>
-                </>
-              )}
-            </button>
-          </div>
-
-          {/* Action buttons */}
-          <div className="mt-5 flex flex-col gap-2.5">
-            <ShinyButton
-              variant="emerald"
-              type="button"
-              onClick={() => {
-                setErrorMsg(null);
-                setErrorCode(null);
-                setLoginOpen(true);
-              }}
-              className="w-full py-3.5 text-sm"
-            >
-              <KeyRound className="w-4 h-4" />
-              <span>Логинмен кіру · Войти</span>
-            </ShinyButton>
-
-            <button
-              type="button"
-              onClick={() => window.location.reload()}
-              className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.03] hover:bg-white/[0.07] py-2.5 text-xs font-semibold text-slate-400 hover:text-slate-200 transition-colors cursor-pointer"
-            >
-              <RefreshCw className="w-3.5 h-3.5" />
-              <span>Бетті жаңарту · Обновить</span>
-            </button>
-          </div>
-        </motion.div>
-      </main>
-
-      {/* Footer credits */}
-      <footer className="relative z-10 pb-5 pt-2 px-4 text-center">
-        <p className="text-[11px] font-semibold text-slate-500 tracking-wide">
-          EcoSession · <span className="text-emerald-400/90 font-bold">made by Tursyn Zhantas</span>
-        </p>
-      </footer>
-
-      {/* Login Modal with Staring Kitten & exact prompt "Пароль логин жазып кір тез" */}
-      <AnimatePresence>
-        {loginOpen && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-md p-3 sm:p-4"
-            onClick={(e) => {
-              if (e.target === e.currentTarget && !submitting) setLoginOpen(false);
-            }}
-          >
+      {/* Main Centered Stage */}
+      <main className="relative z-10 flex-1 flex items-center justify-center px-4 py-6">
+        <AnimatePresence mode="wait">
+          {screen === 'login' ? (
             <motion.div
-              key={shakeTick}
-              initial={{ opacity: 0, y: 28, scale: 0.96 }}
+              key={`login-${shakeTick}`}
+              initial={{ opacity: 0, y: 16, scale: 0.98 }}
               animate={
                 shakeTick > 0
                   ? { opacity: 1, y: 0, scale: 1, x: [0, -8, 8, -5, 5, 0] }
                   : { opacity: 1, y: 0, scale: 1, x: 0 }
               }
-              exit={{ opacity: 0, y: 20, scale: 0.97 }}
-              transition={{ duration: 0.34, ease: [0.22, 1, 0.36, 1] }}
-              className="relative w-full max-w-sm max-h-[92dvh] overflow-y-auto rounded-3xl border border-white/15 bg-[#0c1311] p-5 sm:p-6 shadow-[0_32px_90px_-15px_rgba(0,0,0,0.9)]"
+              exit={{ opacity: 0, y: -14, scale: 0.97 }}
+              transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
+              className="relative w-full max-w-[390px] rounded-3xl border border-white/12 bg-[#0c1412]/90 p-5 sm:p-7 shadow-[0_28px_85px_-18px_rgba(0,0,0,0.9)] backdrop-blur-xl"
             >
-              <BorderBeam colorFrom="#10b981" colorTo="#34d399" durationSec={6} />
-
-              <button
-                type="button"
-                aria-label="Жабу"
-                onClick={() => !submitting && setLoginOpen(false)}
-                className="absolute top-3.5 right-3.5 z-20 flex h-8 w-8 items-center justify-center rounded-full border border-white/10 bg-white/5 text-slate-400 hover:bg-white/15 hover:text-white transition-colors cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
+              <BorderBeam colorFrom="#10b981" colorTo="#34d399" durationSec={7} />
 
               {/* Staring Kitten Video */}
               <div className="relative mx-auto w-36 h-36 sm:w-40 sm:h-40 rounded-2xl overflow-hidden border-2 border-emerald-400/40 shadow-[0_0_40px_-8px_rgba(16,185,129,0.45)] bg-slate-900">
@@ -327,9 +223,12 @@ export const AccessGateView: React.FC<AccessGateViewProps> = ({
                   <Sparkles className="w-3 h-3" />
                   <span>PRIVATE ACCESS</span>
                 </div>
-                <h2 className="text-xl font-black tracking-tight text-white">
+                <h1 className="text-xl sm:text-2xl font-black tracking-tight text-white leading-tight">
                   Пароль логин жазып кір тез
-                </h2>
+                </h1>
+                <p className="mt-1.5 text-xs text-slate-400">
+                  Бір рет кірсең — құрылғың 90 күнге есте сақталады
+                </p>
               </div>
 
               {/* Login Form — NO registration, NO guest mode */}
@@ -388,36 +287,12 @@ export const AccessGateView: React.FC<AccessGateViewProps> = ({
                   </div>
                 </div>
 
-                {errorMsg && (
+                {inlineError && (
                   <div className="rounded-2xl border border-rose-500/35 bg-rose-500/12 p-3 space-y-2">
                     <div className="flex items-start gap-2 text-xs font-semibold text-rose-200 leading-snug">
                       <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
-                      <span>{errorMsg}</span>
+                      <span>{inlineError}</span>
                     </div>
-                    {errorCode && (
-                      <div className="flex items-center justify-between gap-2 rounded-xl bg-black/35 px-2.5 py-1.5 border border-rose-500/25">
-                        <span className="font-mono text-[11px] font-bold text-amber-300">
-                          {errorCode}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => copyDiagnosticCode(errorCode, errorMsg)}
-                          className="inline-flex items-center gap-1 rounded-lg bg-white/10 hover:bg-white/20 px-2 py-1 text-[10px] font-bold text-white transition-colors cursor-pointer"
-                        >
-                          {copiedCode === errorCode ? (
-                            <>
-                              <Check className="w-3 h-3 text-emerald-400" />
-                              <span>Көшірілді</span>
-                            </>
-                          ) : (
-                            <>
-                              <Copy className="w-3 h-3" />
-                              <span>Жантасқа көшіру</span>
-                            </>
-                          )}
-                        </button>
-                      </div>
-                    )}
                   </div>
                 )}
 
@@ -435,19 +310,124 @@ export const AccessGateView: React.FC<AccessGateViewProps> = ({
                   ) : (
                     <>
                       <KeyRound className="w-4 h-4" />
-                      <span>Кіру</span>
+                      <span>Кіру · Войти</span>
                     </>
                   )}
                 </ShinyButton>
               </form>
 
-              <p className="mt-4 text-center text-[10px] text-slate-500 font-medium leading-relaxed">
-                Құрылғы автоматты түрде 90 күнге сақталады · made by Tursyn Zhantas
-              </p>
+              <div className="mt-4 pt-3 border-t border-white/10 text-center">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setErrorCode(generateClientErrorCode('503'));
+                    setDeniedReason(
+                      'Бет тек жеке логин-паролі бар қатысушыларға ғана ашылады. Доступ алу үшін Жантасқа жаз.',
+                    );
+                    setScreen('denied');
+                  }}
+                  className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-400 hover:text-amber-300 transition-colors cursor-pointer"
+                >
+                  <HelpCircle className="w-3.5 h-3.5" />
+                  <span>Менде логин-пароль жоқ / Нет доступа</span>
+                </button>
+              </div>
             </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+          ) : (
+            <motion.div
+              key="denied-503"
+              initial={{ opacity: 0, y: 18, scale: 0.97 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -14, scale: 0.97 }}
+              transition={{ duration: 0.34, ease: [0.22, 1, 0.36, 1] }}
+              className="relative w-full max-w-md rounded-3xl border border-white/10 bg-slate-950/80 p-5 sm:p-7 shadow-[0_24px_80px_-20px_rgba(0,0,0,0.85)] backdrop-blur-xl"
+            >
+              <BorderBeam colorFrom="#f59e0b" colorTo="#10b981" durationSec={9} />
+
+              {/* Sweating anime tech-error image */}
+              <div className="relative mx-auto w-full max-w-[250px] overflow-hidden rounded-2xl border border-amber-400/30 bg-slate-900 shadow-lg">
+                <img
+                  src="/media/tech-error.jpg"
+                  alt="Технические ошибки — страница временно недоступна"
+                  className="w-full h-auto block object-cover select-none"
+                  loading="eager"
+                />
+                <div className="absolute top-2.5 left-2.5 inline-flex items-center gap-1.5 rounded-full bg-slate-950/85 border border-amber-400/40 px-2.5 py-1 text-[10px] font-extrabold text-amber-300 backdrop-blur-md">
+                  <AlertTriangle className="w-3 h-3" />
+                  <span>ERR 503</span>
+                </div>
+              </div>
+
+              <div className="mt-5 text-center space-y-2">
+                <h1 className="text-2xl sm:text-[26px] font-black tracking-tight text-white leading-tight">
+                  Сорри, страница увы не робит
+                </h1>
+                <p className="text-xs sm:text-sm text-slate-400 leading-relaxed">
+                  {deniedReason}
+                </p>
+                {initialReason === 'account_disabled' && (
+                  <div className="inline-flex items-center gap-1.5 rounded-xl bg-rose-500/15 border border-rose-500/30 px-3 py-1.5 text-xs font-semibold text-rose-300">
+                    <ShieldAlert className="w-3.5 h-3.5 shrink-0" />
+                    <span>Аккаунт бұғатталған · Доступ приостановлен</span>
+                  </div>
+                )}
+              </div>
+
+              {/* Diagnostic code strip for quick copy to Zhantas */}
+              <div className="mt-5 rounded-2xl border border-white/10 bg-white/[0.03] p-3 flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="text-[10px] uppercase tracking-wider font-bold text-slate-500">
+                    Қате коды / Error Code
+                  </div>
+                  <div className="font-mono text-xs font-bold text-amber-300 truncate">
+                    {errorCode}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => copyDiagnosticCode(errorCode, deniedReason)}
+                  className="shrink-0 inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.06] hover:bg-white/[0.12] px-3 py-2 text-[11px] font-bold text-slate-200 transition-colors cursor-pointer"
+                >
+                  {copiedCode === errorCode ? (
+                    <>
+                      <Check className="w-3.5 h-3.5 text-emerald-400" />
+                      <span className="text-emerald-300">Көшірілді!</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="w-3.5 h-3.5 text-slate-400" />
+                      <span>Жантасқа көшіру</span>
+                    </>
+                  )}
+                </button>
+              </div>
+
+              {/* Back to login button */}
+              <div className="mt-5">
+                <ShinyButton
+                  variant="emerald"
+                  type="button"
+                  onClick={() => {
+                    setInlineError(null);
+                    setScreen('login');
+                  }}
+                  className="w-full py-3.5 text-sm"
+                >
+                  <ArrowLeft className="w-4 h-4" />
+                  <span>Қайта енгізу · Попробовать снова</span>
+                </ShinyButton>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </main>
+
+      {/* Footer credits */}
+      <footer className="relative z-10 pb-5 pt-2 px-4 text-center">
+        <p className="text-[11px] font-semibold text-slate-500 tracking-wide">
+          EcoSession · <span className="text-emerald-400/90 font-bold">made by Tursyn Zhantas</span>
+        </p>
+      </footer>
     </div>
   );
 };

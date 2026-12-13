@@ -21,6 +21,22 @@ export interface TermPair {
   meaningKz: string;
 }
 
+export interface DeepTerm {
+  id: string;
+  termKz: string;
+  termRu: string;
+  tagKz: string;
+  tagRu: string;
+  officialKz: string;
+  officialRu: string;
+  simpleKz: string;
+  simpleRu: string;
+  exampleKz: string;
+  exampleRu: string;
+  examCueKz: string;
+  examCueRu: string;
+}
+
 export interface FactChip {
   labelRu: string;
   labelKz: string;

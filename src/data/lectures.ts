@@ -2,8 +2,11 @@ import type { LectureSummary } from '../types/ecology';
 
 export const ASSETS = {
   biosphere: './src/assets/images/hero_biosphere_cross_section_1797175119698.jpg',
+  liebig: './src/assets/images/illus_liebig_tolerance.jpg',
   pyramid: './src/assets/images/illus_ecological_pyramid_1797175119708.jpg',
   interactions: './src/assets/images/illus_biotic_interactions_1797175119381.jpg',
+  resourcesSoil: './src/assets/images/illus_resources_soil.jpg',
+  hydrosphere: './src/assets/images/illus_hydrosphere_water.jpg',
   scrubber: './src/assets/images/illus_atmosphere_scrubber_1797175122946.jpg',
   kazakhstan: './src/assets/images/illus_kazakhstan_sustainable_eco_1797175124076.jpg',
   reserves: './src/assets/images/illus_protected_reserves_kz_1797177857591.jpg',
@@ -138,9 +141,9 @@ export const LECTURES: LectureSummary[] = [
       'Логика корней: «А-» = НЕ (абиотический = неживой), «Эври-» = Европа/широко (живёт везде), «Стено-» = стена/узко (строгие рамки). Первичные периодические факторы всегда от вращения Земли (день-ночь, сезоны), вторичные — их следствие (влажность, осадки).',
     logicRuleKz:
       'Логика: «А-» — жоқ/тірі емес (абиотикалық). Бірінші ретті қайталанбалы факторлар тек Жердің айналуынан туады (күн мен түн, жыл маусымы), екінші ретті — соның салдары (жауын, ылғалдылық).',
-    illustrationSrc: ASSETS.interactions,
-    illustrationCaptionRu: 'Адаптация организмов к среде: от широкой выносливости волка до узкой специализации',
-    illustrationCaptionKz: 'Ағзалардың орта шарттарына бейімделу түрлері',
+    illustrationSrc: ASSETS.liebig,
+    illustrationCaptionRu: 'Бочка Либиха (минимум) и кривая толерантности Шелфорда: выносливый волк (эврибионт) vs нежная форель (стенобионт)',
+    illustrationCaptionKz: 'Либих бөшкесі (минимум) және Шелфорд қисығы: төзімді қасқыр (эврибионт) мен нәзік форель (стенобионт)',
     linkedSimulation: 'tolerance',
   },
   {
@@ -458,9 +461,9 @@ export const LECTURES: LectureSummary[] = [
       'Запомни тройку мировых лидеров РК аббревиатурой «ЦВБ» (Цинк — Вольфрам — Барит = 1 место; по-казахски Мырыш — Вольфрам — Барит). И ловушка: нефть/газ/уголь — ВСЕГДА исчерпаемые и невозобновимые, а солнце/ветер — неисчерпаемые!',
     logicRuleKz:
       '1-орын триосы: Мырыш + Вольфрам + Барит. Күн, жел, ағын су — таусылмайтын; мұнай, көмір — таусылатын әрі орны толмайтын; топырақ пен ағаш — салыстырмалы толатын.',
-    illustrationSrc: ASSETS.kazakhstan,
-    illustrationCaptionRu: 'Природно-ресурсный потенциал и почвенные зоны Казахстана',
-    illustrationCaptionKz: 'Қазақстанның табиғи қорлары мен топырақ байлығы',
+    illustrationSrc: ASSETS.resourcesSoil,
+    illustrationCaptionRu: 'Природные ресурсы Казахстана: неисчерпаемые ВИЭ (солнце/ветер), плодородный чернозём, сексеуіл и подземные минералы',
+    illustrationCaptionKz: 'Қазақстанның табиғи қорлары: таусылмайтын ЖЭК, құнарлы қаратопырақ, сексеуіл және жер қойнауы байлығы',
   },
   {
     id: 8,
@@ -525,10 +528,9 @@ export const LECTURES: LectureSummary[] = [
       'Запомни порядок водоёмкости металлов по лёгкости и электрохимии: Чугун (200) < Медь (500) < Алюминий (1500). И для тяжёлых металлов: Кадмий = Кости + нервы (К-К), Свинец = общее отравление (трубы/аккумуляторы), Ртуть = термометры/нервы/обмен.',
     logicRuleKz:
       'Металдарға кететін су: Шойын (200) < Мыс (500) < Алюминий (1500 м³). Ауыр металдар: Кадмий — сүйек пен нерв, Сынап — зат алмасу мен нерв, Қорғасын — жалпы улану.',
-    illustrationSrc: ASSETS.biosphere,
-    illustrationCaptionRu: 'Гидросфера Земли и круговорот пресной воды',
-    illustrationCaptionKz: 'Жер гидросферасы және су айналымы',
-    illustrationCrop: 'square-center',
+    illustrationSrc: ASSETS.hydrosphere,
+    illustrationCaptionRu: 'Гидросфера и очистка воды: ледники, горные реки, ступени механической и биологической фильтрации стоков',
+    illustrationCaptionKz: 'Гидросфера және суды тазарту: мұздықтар, өзендер, ағынды суды сүзу мен тұндыру сатылары',
     linkedSimulation: 'scrubber',
   },
   {

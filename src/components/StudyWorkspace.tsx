@@ -1,5 +1,5 @@
 import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { motion } from 'framer-motion';
+import { AnimatePresence, motion } from 'framer-motion';
 import {
   BookOpen,
   FlaskConical,
@@ -13,6 +13,10 @@ import {
   WifiOff,
   Loader2,
   Sparkles,
+  ChevronDown,
+  X,
+  AlertCircle,
+  GraduationCap,
 } from 'lucide-react';
 import type {
   AppSection,
@@ -41,7 +45,7 @@ import {
   type PresencePayload,
   type TelemetryEvent,
 } from '../utils/apiClient';
-import { LecturesView } from './LecturesView';
+import { LecturesView, type LectureStepId } from './LecturesView';
 import { ErrorReportModal } from './ErrorReportModal';
 import { AnimatedPillTabs, ShinyButton } from './ui/MotionPrimitives';
 
@@ -65,6 +69,13 @@ type LangPreference = 'dual' | 'kz' | 'ru';
 const LANG_STORAGE_KEY = 'ecosessiya_lang_v3';
 const HEARTBEAT_MS = 90_000; // 90s while actively interacting (matches 3m admin online window)
 const IDLE_CUTOFF_MS = 3 * 60 * 1000; // Pause heartbeats completely if AFK > 3 min
+
+const STEP_LABELS: Record<LectureStepId, string> = {
+  1: 'Мәні',
+  2: 'Схема',
+  3: 'Терминдер',
+  4: 'Емтихан',
+};
 
 const BASE_NAV_ITEMS: {
   id: AppSection;
@@ -145,6 +156,7 @@ export const StudyWorkspace: React.FC<StudyWorkspaceProps> = ({
   const [section, setSection] = useState<ViewSection>(initialMerged.lastSection ?? 'lectures');
   const [langPref, setLangPref] = useState<LangPreference>(() => loadSavedLangPref());
   const [selectedLectureId, setSelectedLectureId] = useState<number>(initialMerged.lastLectureId ?? 1);
+  const [lectureStep, setLectureStep] = useState<LectureStepId>(1);
   const [activeSim, setActiveSim] = useState<SimulationId>(initialMerged.lastSim ?? 'tolerance');
   const [quizInitialMode, setQuizInitialMode] = useState<QuizMode>(
     initialMerged.activeQuiz?.mode ?? 'practice',
@@ -154,6 +166,7 @@ export const StudyWorkspace: React.FC<StudyWorkspaceProps> = ({
   );
   const [quizSessionNonce, setQuizSessionNonce] = useState<number>(0);
   const [errorModalOpen, setErrorModalOpen] = useState<boolean>(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
 
   // Refs for low-invocation batched Vercel syncing
   const progressRef = useRef<StudyProgress>(progress);
@@ -196,7 +209,7 @@ export const StudyWorkspace: React.FC<StudyWorkspaceProps> = ({
     if (section === 'admin') {
       activity = 'Админ-панель мониторинга';
     } else if (section === 'lectures') {
-      activity = `Читает: Дәріс #${selectedLectureId} — ${currentLectureObj.titleKz}`;
+      activity = `Читает: Дәріс #${selectedLectureId} · Қадам ${lectureStep}/4 (${STEP_LABELS[lectureStep]}) — ${currentLectureObj.titleKz}`;
     } else if (section === 'simulations') {
       activity = `Симулятор: ${activeSim}`;
     } else if (section === 'logic') {
@@ -221,7 +234,7 @@ export const StudyWorkspace: React.FC<StudyWorkspaceProps> = ({
       isInQuiz,
       screenSize: getScreenSizeString(),
     };
-  }, [section, selectedLectureId, currentLectureObj, activeSim, progress.activeQuiz, progress.lastLectureId]);
+  }, [section, selectedLectureId, lectureStep, currentLectureObj, activeSim, progress.activeQuiz, progress.lastLectureId]);
 
   useEffect(() => {
     presenceRef.current = currentPresence;
@@ -238,7 +251,7 @@ export const StudyWorkspace: React.FC<StudyWorkspaceProps> = ({
     async (useBeacon = false) => {
       const now = Date.now();
       if (useBeacon && now - lastBeaconAtRef.current < 2000) {
-        return; // Deduplicate rapid visibilitychange + pagehide
+        return;
       }
       if (!useBeacon && syncInFlightRef.current) {
         return;
@@ -272,7 +285,6 @@ export const StudyWorkspace: React.FC<StudyWorkspaceProps> = ({
       const events = pendingEventsRef.current.splice(0, 20);
       progressDirtyRef.current = false;
 
-      // Skip totally empty no-op beacons on quick hide
       if (useBeacon && !payloadProgress && events.length === 0 && deltaSec < 5) {
         return;
       }
@@ -322,7 +334,6 @@ export const StudyWorkspace: React.FC<StudyWorkspaceProps> = ({
     [flushSync],
   );
 
-  // Idle-aware low-invocation heartbeat (90s ONLY while tab visible AND active within 3 min)
   useEffect(() => {
     const markActive = () => {
       lastInteractionRef.current = Date.now();
@@ -340,7 +351,6 @@ export const StudyWorkspace: React.FC<StudyWorkspaceProps> = ({
       if (document.visibilityState === 'visible' && isActiveUser) {
         void flushSync(false);
       } else {
-        // Keep tick clock synced so returning from AFK doesn't count idle time
         lastStudyTickRef.current = now;
       }
     }, HEARTBEAT_MS);
@@ -396,12 +406,19 @@ export const StudyWorkspace: React.FC<StudyWorkspaceProps> = ({
     }
   };
 
+  const cycleLangPref = () => {
+    const order: LangPreference[] = ['dual', 'kz', 'ru'];
+    const next = order[(order.indexOf(langPref) + 1) % order.length];
+    handleChangeLangPref(next);
+  };
+
   const scrollToTop = () => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const navigateSection = (nextSection: ViewSection, simId?: SimulationId) => {
     if (nextSection === 'admin' && !isAdmin) return;
+    setMobileMenuOpen(false);
     if (simId) setActiveSim(simId);
     setSection(nextSection);
     if (nextSection !== 'admin') {
@@ -428,6 +445,7 @@ export const StudyWorkspace: React.FC<StudyWorkspaceProps> = ({
 
   const handleSelectLecture = (lectureId: number) => {
     setSelectedLectureId(lectureId);
+    setLectureStep(1);
     const lec = LECTURES.find((l) => l.id === lectureId);
     queueEvent('lecture_view', `Открыл(а) Дәріс #${lectureId}: ${lec?.titleKz ?? ''}`, {
       lectureId,
@@ -499,6 +517,7 @@ export const StudyWorkspace: React.FC<StudyWorkspaceProps> = ({
 
   const handleOpenLecture = (lectureId: number) => {
     setSelectedLectureId(lectureId);
+    setLectureStep(1);
     setSection('lectures');
     const lec = LECTURES.find((l) => l.id === lectureId);
     queueEvent('lecture_view', `Перешёл(ла) к Дәріс #${lectureId}: ${lec?.titleKz ?? ''}`, {
@@ -520,6 +539,7 @@ export const StudyWorkspace: React.FC<StudyWorkspaceProps> = ({
   };
 
   const handleStartLectureQuiz = (lectureId: number) => {
+    setMobileMenuOpen(false);
     setQuizInitialMode('practice');
     setQuizInitialFilter(lectureId);
     setQuizSessionNonce((n) => n + 1);
@@ -530,6 +550,7 @@ export const StudyWorkspace: React.FC<StudyWorkspaceProps> = ({
   };
 
   const handleStartMockExam = () => {
+    setMobileMenuOpen(false);
     setQuizInitialMode('exam');
     setQuizInitialFilter('all');
     setQuizSessionNonce((n) => n + 1);
@@ -539,7 +560,18 @@ export const StudyWorkspace: React.FC<StudyWorkspaceProps> = ({
     scrollToTop();
   };
 
+  const handleOpenMistakes = () => {
+    setMobileMenuOpen(false);
+    setQuizInitialMode('mistakes');
+    setQuizInitialFilter('all');
+    setQuizSessionNonce((n) => n + 1);
+    setSection('quiz');
+    updateProgress((prev) => ({ ...prev, lastSection: 'quiz' }));
+    scrollToTop();
+  };
+
   const handleLogout = async () => {
+    setMobileMenuOpen(false);
     if (progressDirtyRef.current || pendingEventsRef.current.length > 0) {
       await flushSync(false);
     }
@@ -583,10 +615,13 @@ export const StudyWorkspace: React.FC<StudyWorkspaceProps> = ({
       : []),
   ];
 
+  const shortFirstName = user.displayName.split(' ')[0] || user.username;
+  const langChipLabel = langPref === 'dual' ? 'ҚАЗ+РУС' : langPref === 'kz' ? 'ҚАЗ' : 'РУС';
+
   return (
     <div className="min-h-screen flex flex-col bg-[#F6F8F7] text-[#0F241D]">
-      {/* Sticky Modern Glass Header */}
-      <header className="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-[#DCE5E0]/90">
+      {/* Slim Single-Row Sticky Header (Uncluttered on Mobile!) */}
+      <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-[#DCE5E0]/90">
         <div className="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 h-14 md:h-16 flex items-center justify-between gap-2 sm:gap-4">
           <button
             type="button"
@@ -597,15 +632,16 @@ export const StudyWorkspace: React.FC<StudyWorkspaceProps> = ({
               <Sparkles className="w-4 h-4" />
             </span>
             <span className="flex flex-col leading-none">
-              <span className="text-base sm:text-lg font-black tracking-tight text-[#0F241D] group-hover:text-[#0B7A53] transition-colors">
+              <span className="text-[15px] sm:text-lg font-black tracking-tight text-[#0F241D] group-hover:text-[#0B7A53] transition-colors">
                 ЭкоСессия
               </span>
-              <span className="text-[10px] font-semibold text-slate-400 mt-0.5">
+              <span className="text-[9.5px] sm:text-[10px] font-semibold text-slate-400 mt-0.5">
                 made by Tursyn Zhantas
               </span>
             </span>
           </button>
 
+          {/* Desktop Center Nav Pills */}
           <div className="hidden md:block">
             <AnimatedPillTabs<ViewSection>
               layoutId="main-header-tabs"
@@ -615,23 +651,233 @@ export const StudyWorkspace: React.FC<StudyWorkspaceProps> = ({
             />
           </div>
 
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          {/* Desktop Right Action */}
+          <div className="hidden md:flex items-center gap-2 shrink-0">
             <ShinyButton
               type="button"
               variant="emerald"
               onClick={handleStartMockExam}
-              className="px-3 sm:px-4 py-2 text-xs font-extrabold rounded-xl"
+              className="px-4 py-2 text-xs font-extrabold rounded-xl"
             >
               {lang === 'ru' ? 'Экзамен' : 'Сынақ'}
             </ShinyButton>
           </div>
+
+          {/* Mobile Compact Controls (only 2 clean pills — zero clutter!) */}
+          <div className="flex md:hidden items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={cycleLangPref}
+              aria-label={lang === 'ru' ? 'Сменить язык' : 'Тілді ауыстыру'}
+              className="h-9 px-2.5 rounded-xl border border-[#DCE5E0] bg-[#F4F7F6] text-[11px] font-extrabold text-[#0B7A53] active:scale-95 transition-transform cursor-pointer"
+            >
+              {langChipLabel}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen((v) => !v)}
+              aria-expanded={mobileMenuOpen}
+              aria-label="Профиль және мәзір"
+              className={`h-9 pl-2.5 pr-2 rounded-xl border inline-flex items-center gap-1.5 text-xs font-bold transition-colors cursor-pointer ${
+                mobileMenuOpen
+                  ? 'border-[#0B7A53] bg-[#ECFDF5] text-[#065F46]'
+                  : 'border-[#DCE5E0] bg-white text-[#0F241D]'
+              }`}
+            >
+              <span
+                className={`h-2 w-2 rounded-full shrink-0 ${
+                  syncState === 'saved'
+                    ? 'bg-emerald-500'
+                    : syncState === 'syncing'
+                      ? 'bg-amber-400 animate-pulse'
+                      : 'bg-rose-500'
+                }`}
+              />
+              <span className="max-w-[78px] truncate">{shortFirstName}</span>
+              <ChevronDown
+                className={`w-3.5 h-3.5 text-slate-400 transition-transform ${
+                  mobileMenuOpen ? 'rotate-180' : ''
+                }`}
+              />
+            </button>
+          </div>
         </div>
+
+        {/* Mobile Clean Slide-Down Profile & Quick Actions Sheet */}
+        <AnimatePresence>
+          {mobileMenuOpen && (
+            <motion.div
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: 'auto' }}
+              exit={{ opacity: 0, height: 0 }}
+              transition={{ duration: 0.18 }}
+              className="md:hidden overflow-hidden border-t border-[#DCE5E0] bg-white shadow-lg"
+            >
+              <div className="px-4 py-3.5 space-y-3">
+                {/* User + Cloud Sync Row */}
+                <div className="flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="text-xs font-extrabold text-[#0F241D] truncate">
+                      {user.displayName}
+                    </div>
+                    <div className="text-[11px] text-[#4A5F57]">@{user.username}</div>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <span
+                      className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-bold border ${
+                        syncState === 'saved'
+                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                          : syncState === 'syncing'
+                            ? 'bg-amber-50 text-amber-700 border-amber-200'
+                            : 'bg-rose-50 text-rose-700 border-rose-200'
+                      }`}
+                    >
+                      {syncState === 'saved' && <CloudCheck className="w-3.5 h-3.5" />}
+                      {syncState === 'syncing' && <CloudUpload className="w-3.5 h-3.5 animate-pulse" />}
+                      {syncState === 'offline' && <WifiOff className="w-3.5 h-3.5" />}
+                      <span>
+                        {syncState === 'saved'
+                          ? 'Сақталды'
+                          : syncState === 'syncing'
+                            ? 'Сақталуда'
+                            : 'Офлайн'}
+                      </span>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setMobileMenuOpen(false)}
+                      aria-label="Жабу"
+                      className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+
+                {/* Compact 3-pill Stats */}
+                <div className="grid grid-cols-3 gap-2 text-center">
+                  <div className="rounded-xl bg-[#F6F8F7] border border-[#DCE5E0] py-2 px-1">
+                    <div className="text-[10px] text-[#4A5F57]">
+                      {lang === 'ru' ? 'Лекции' : 'Дәріс'}
+                    </div>
+                    <div className="font-mono text-sm font-black text-[#0F241D] tabular-nums">
+                      {progress.completedLectures.length}/{totalLectures}
+                    </div>
+                  </div>
+                  <div className="rounded-xl bg-[#F6F8F7] border border-[#DCE5E0] py-2 px-1">
+                    <div className="text-[10px] text-[#4A5F57]">Тест</div>
+                    <div className="font-mono text-sm font-black text-[#0B7A53] tabular-nums">
+                      {progress.answeredCorrectIds.length}/{totalQuestions}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      progress.mistakeIds.length > 0 ? handleOpenMistakes() : handleStartMockExam()
+                    }
+                    className="rounded-xl bg-[#F6F8F7] border border-[#DCE5E0] py-2 px-1 cursor-pointer"
+                  >
+                    <div className="text-[10px] text-[#4A5F57]">
+                      {progress.mistakeIds.length > 0
+                        ? lang === 'ru'
+                          ? 'Ошибки'
+                          : 'Қателер'
+                        : lang === 'ru'
+                          ? 'Экзамен'
+                          : 'Үздік'}
+                    </div>
+                    <div
+                      className={`font-mono text-sm font-black tabular-nums ${
+                        progress.mistakeIds.length > 0 ? 'text-rose-600' : 'text-[#0369A1]'
+                      }`}
+                    >
+                      {progress.mistakeIds.length > 0
+                        ? progress.mistakeIds.length
+                        : progress.bestExamScore !== null
+                          ? `${progress.bestExamScore}%`
+                          : '—'}
+                    </div>
+                  </button>
+                </div>
+
+                {/* Language Selector */}
+                <div className="grid grid-cols-3 gap-1.5 rounded-xl bg-[#EDF2F0] p-1 border border-[#DCE5E0]">
+                  {(['dual', 'kz', 'ru'] as const).map((pref) => (
+                    <button
+                      key={pref}
+                      type="button"
+                      onClick={() => handleChangeLangPref(pref)}
+                      className={`py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                        langPref === pref
+                          ? 'bg-white text-[#0B7A53] shadow-xs'
+                          : 'text-[#4A5F57]'
+                      }`}
+                    >
+                      {pref === 'dual' ? 'ҚАЗ + РУС' : pref === 'kz' ? 'Тек ҚАЗ' : 'Только РУС'}
+                    </button>
+                  ))}
+                </div>
+
+                {/* Action Buttons */}
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={handleStartMockExam}
+                    className="col-span-2 flex items-center justify-center gap-2 rounded-xl bg-[#0B7A53] text-white py-2.5 text-xs font-extrabold cursor-pointer"
+                  >
+                    <GraduationCap className="w-4 h-4" />
+                    <span>
+                      {lang === 'ru' ? 'Начать пробный экзамен' : 'Сынақ емтиханын бастау'}
+                    </span>
+                  </button>
+
+                  {progress.mistakeIds.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={handleOpenMistakes}
+                      className="col-span-2 flex items-center justify-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 text-rose-700 py-2 text-xs font-bold cursor-pointer"
+                    >
+                      <AlertCircle className="w-3.5 h-3.5" />
+                      <span>
+                        {lang === 'ru'
+                          ? `Разобрать ошибки (${progress.mistakeIds.length})`
+                          : `Қателерді қайталау (${progress.mistakeIds.length})`}
+                      </span>
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      setErrorModalOpen(true);
+                    }}
+                    className="flex items-center justify-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50 text-amber-800 py-2.5 text-xs font-bold cursor-pointer"
+                  >
+                    <Bug className="w-3.5 h-3.5" />
+                    <span>Қате / SOS</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => void handleLogout()}
+                    className="flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 text-slate-700 py-2.5 text-xs font-bold cursor-pointer"
+                  >
+                    <LogOut className="w-3.5 h-3.5" />
+                    <span>{lang === 'ru' ? 'Выйти' : 'Шығу'}</span>
+                  </button>
+                </div>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </header>
 
-      {/* Utility Strip */}
-      <div className="border-b border-[#DCE5E0] bg-white/85">
-        <div className="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 py-2 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-[#4A5F57] tabular-nums">
+      {/* Desktop-Only Slim Utility Strip (Hidden on phones to keep top uncluttered!) */}
+      <div className="hidden md:block border-b border-[#DCE5E0] bg-white/85">
+        <div className="max-w-7xl mx-auto px-6 lg:px-8 py-2 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-x-2.5 text-xs text-[#4A5F57] tabular-nums">
             <span className="inline-flex items-center gap-1.5 font-bold text-[#0F241D]">
               <span className="h-2 w-2 rounded-full bg-emerald-500" />
               <span>{user.displayName}</span>
@@ -655,13 +901,7 @@ export const StudyWorkspace: React.FC<StudyWorkspaceProps> = ({
                 <span className="text-[#DCE5E0]">|</span>
                 <button
                   type="button"
-                  onClick={() => {
-                    setQuizInitialMode('mistakes');
-                    setQuizInitialFilter('all');
-                    setQuizSessionNonce((n) => n + 1);
-                    setSection('quiz');
-                    updateProgress((prev) => ({ ...prev, lastSection: 'quiz' }));
-                  }}
+                  onClick={handleOpenMistakes}
                   className="text-[#C81E1E] font-bold hover:underline cursor-pointer whitespace-nowrap shrink-0"
                 >
                   {lang === 'ru'
@@ -672,9 +912,9 @@ export const StudyWorkspace: React.FC<StudyWorkspaceProps> = ({
             )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+          <div className="flex items-center gap-2">
             <span
-              className={`hidden sm:inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-bold border ${
+              className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-bold border ${
                 syncState === 'saved'
                   ? 'bg-emerald-50/70 text-emerald-700 border-emerald-200/70'
                   : syncState === 'syncing'
@@ -698,11 +938,11 @@ export const StudyWorkspace: React.FC<StudyWorkspaceProps> = ({
             <button
               type="button"
               onClick={() => setErrorModalOpen(true)}
-              className="inline-flex items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 hover:bg-amber-100 px-2 py-1 text-[11px] font-bold text-amber-800 transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 hover:bg-amber-100 px-2.5 py-1 text-[11px] font-bold text-amber-800 transition-colors cursor-pointer"
               title="Қате болса — Жантасқа код жіберу"
             >
               <Bug className="w-3.5 h-3.5" />
-              <span className="hidden xs:inline sm:inline">Қате / SOS</span>
+              <span>Қате / SOS</span>
             </button>
 
             <div
@@ -730,23 +970,23 @@ export const StudyWorkspace: React.FC<StudyWorkspaceProps> = ({
             <button
               type="button"
               onClick={() => void handleLogout()}
-              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 hover:bg-rose-50 hover:border-rose-200 hover:text-rose-700 px-2 py-1 text-[11px] font-bold text-slate-600 transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 hover:bg-rose-50 hover:border-rose-200 hover:text-rose-700 px-2.5 py-1 text-[11px] font-bold text-slate-600 transition-colors cursor-pointer"
               title="Выйти из аккаунта"
             >
               <LogOut className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Шығу</span>
+              <span>Шығу</span>
             </button>
           </div>
         </div>
       </div>
 
       {/* Main Study Workspace */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-3.5 sm:px-6 lg:px-8 py-4 sm:py-7">
+      <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-3.5 sm:py-6">
         <motion.div
           key={section}
-          initial={{ opacity: 0, y: 8 }}
+          initial={{ opacity: 0, y: 6 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.2, ease: 'easeOut' }}
+          transition={{ duration: 0.18, ease: 'easeOut' }}
         >
           {section === 'lectures' && (
             <LecturesView
@@ -756,10 +996,12 @@ export const StudyWorkspace: React.FC<StudyWorkspaceProps> = ({
               onSelectLecture={handleSelectLecture}
               progress={progress}
               onToggleCompleted={handleToggleLectureCompleted}
+              onRecordAnswer={handleRecordAnswer}
               onOpenSimulation={handleOpenSimulation}
               onStartLectureQuiz={handleStartLectureQuiz}
               onStartMockExam={handleStartMockExam}
               onOpenMethodology={() => navigateSection('logic')}
+              onStepChange={setLectureStep}
             />
           )}
 
@@ -830,8 +1072,8 @@ export const StudyWorkspace: React.FC<StudyWorkspaceProps> = ({
             </p>
             <p className="text-[#4A5F57]">
               {lang === 'ru'
-                ? `${totalLectures} лекций · ${totalQuestions} вопросов · Облачное автосохранение прогресса (${user.displayName})`
-                : `${totalLectures} дәріс · ${totalQuestions} сұрақ · Прогресс серверде автоматты сақталады (${user.displayName})`}
+                ? `${totalLectures} лекций · ${totalQuestions} вопросов · Облачное автосохранение (${user.displayName})`
+                : `${totalLectures} дәріс · ${totalQuestions} сұрақ · Серверде автоматты сақталады (${user.displayName})`}
             </p>
           </div>
 

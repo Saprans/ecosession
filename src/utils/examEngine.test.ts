@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { LECTURES } from '../data/lectures';
 import { QUIZ_QUESTIONS } from '../data/questions';
+import { DEEP_TERMS_BY_LECTURE } from '../data/termDetails';
 import {
   ELIMINATION_RULES,
   EXAM_TRAP_RULES,
@@ -237,4 +238,24 @@ test('methodology bank items have valid bilingual fields and lecture references'
     assert.ok(rule.lectureId >= 1 && rule.lectureId <= 15);
     assert.ok(rule.answerCueRu.length > 5 && rule.answerCueKz.length > 5);
   }
+});
+
+test('deep term breakdowns cover all 15 lectures with 5+ bilingual plain-language terms each', () => {
+  const seenIds = new Set<string>();
+  let totalTerms = 0;
+  for (let lecId = 1; lecId <= 15; lecId++) {
+    const terms = DEEP_TERMS_BY_LECTURE[lecId];
+    assert.ok(Array.isArray(terms) && terms.length >= 5, `Lecture ${lecId} must have at least 5 deep terms`);
+    for (const t of terms) {
+      assert.ok(!seenIds.has(t.id), `Duplicate deep term id: ${t.id}`);
+      seenIds.add(t.id);
+      assert.ok(t.termKz.trim().length > 2 && t.termRu.trim().length > 2);
+      assert.ok(t.officialKz.trim().length > 15 && t.officialRu.trim().length > 15);
+      assert.ok(t.simpleKz.trim().length > 15 && t.simpleRu.trim().length > 15);
+      assert.ok(t.exampleKz.trim().length > 10 && t.exampleRu.trim().length > 10);
+      assert.ok(t.examCueKz.trim().length > 10 && t.examCueRu.trim().length > 10);
+      totalTerms++;
+    }
+  }
+  assert.ok(totalTerms >= 80, `Expected >= 80 deep terms across 15 lectures, got ${totalTerms}`);
 });
