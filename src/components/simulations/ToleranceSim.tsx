@@ -99,11 +99,11 @@ export function ToleranceSim({ lang }: ToleranceSimProps) {
                   : 'Температураны өзгертіп, эврибионт пен стенобионттың төзімділік шегін салыстыр'}
               </p>
             </div>
-            <div className="flex items-center gap-1 rounded-lg bg-[#EDF2F0] p-1">
+            <div className="w-full sm:w-auto grid grid-cols-2 sm:flex items-center gap-1 rounded-lg bg-[#EDF2F0] p-1">
               <button
                 type="button"
                 onClick={() => setOrganism('eurybiont')}
-                className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                className={`px-2.5 sm:px-3 py-2 sm:py-1.5 text-[11px] sm:text-xs font-semibold rounded-md transition-colors text-center truncate cursor-pointer ${
                   organism === 'eurybiont'
                     ? 'bg-white text-[#0F241D] shadow-xs'
                     : 'text-[#4A5F57] hover:text-[#0F241D]'
@@ -114,7 +114,7 @@ export function ToleranceSim({ lang }: ToleranceSimProps) {
               <button
                 type="button"
                 onClick={() => setOrganism('stenobiont')}
-                className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                className={`px-2.5 sm:px-3 py-2 sm:py-1.5 text-[11px] sm:text-xs font-semibold rounded-md transition-colors text-center truncate cursor-pointer ${
                   organism === 'stenobiont'
                     ? 'bg-white text-[#0F241D] shadow-xs'
                     : 'text-[#4A5F57] hover:text-[#0F241D]'

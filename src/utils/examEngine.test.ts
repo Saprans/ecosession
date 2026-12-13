@@ -3,6 +3,13 @@ import assert from 'node:assert/strict';
 import { LECTURES } from '../data/lectures';
 import { QUIZ_QUESTIONS } from '../data/questions';
 import {
+  ELIMINATION_RULES,
+  EXAM_TRAP_RULES,
+  FLASHCARDS,
+  FORMULA_CHEATSHEET,
+  METHODOLOGY_STEPS,
+} from '../data/logicVault';
+import {
   buildExamQuestions,
   calculateExamSummary,
   computeDustCascade,
@@ -10,9 +17,20 @@ import {
   computePopulationCurve,
   computeToleranceVitality,
   DEFAULT_PROGRESS,
+  mergeProgress,
   recordQuestionOutcome,
+  sanitizeProgress,
+  toggleCardMastered,
   toggleLectureCompleted,
 } from './examEngine';
+import {
+  createDefaultProfile,
+  createDefaultStore,
+  createStudentProfile,
+  decodeSyncCodeOrJson,
+  deleteStudentProfile,
+  encodeProfileSyncCode,
+} from './storage';
 
 test('content bank covers all 15 lectures with 7 bilingual questions each', () => {
   assert.equal(LECTURES.length, 15);
@@ -136,4 +154,87 @@ test('Dust collector cascade efficiency and SHRS match Lecture 9 formulas', () =
   assert.equal(res.outletConcentration, 8);
   assert.equal(res.penetrationFactorK, 125);
   assert.equal(res.shrsLimit, 4); // 10 * (0.5 - 0.1)
+});
+
+test('sanitizeProgress, mergeProgress, and card mastery preserve state safely', () => {
+  assert.equal(sanitizeProgress({ randomKey: 123 }), null);
+
+  const s1 = sanitizeProgress({
+    completedLectures: [1, 1, 99, -2, 3],
+    answeredCorrectIds: ['l1-q1', 'l1-q1'],
+    mistakeIds: ['l2-q1'],
+    masteredCardIds: ['fc-1'],
+    bestExamScore: 120,
+    examsTaken: 2,
+    activeQuiz: {
+      mode: 'exam',
+      examSize: 30,
+      lectureFilter: 'all',
+      questionIds: ['l1-q1', 'l2-q1'],
+      answers: { 'l1-q1': 0 },
+      currentIdx: 1,
+      submitted: false,
+      secondsLeft: 950,
+    },
+  });
+  assert.ok(s1);
+  assert.deepEqual(s1.completedLectures, [1, 3]);
+  assert.deepEqual(s1.answeredCorrectIds, ['l1-q1']);
+  assert.equal(s1.bestExamScore, 100);
+  assert.equal(s1.activeQuiz?.secondsLeft, 950);
+
+  let s2 = toggleCardMastered(DEFAULT_PROGRESS, 'fc-2', true);
+  s2 = recordQuestionOutcome(s2, 'l2-q1', true);
+  const merged = mergeProgress(s1, s2);
+  assert.deepEqual(merged.completedLectures, [1, 3]);
+  assert.ok(merged.answeredCorrectIds.includes('l2-q1'));
+  assert.equal(merged.mistakeIds.includes('l2-q1'), false);
+  assert.deepEqual(merged.masteredCardIds?.sort(), ['fc-1', 'fc-2']);
+});
+
+test('multi-profile store and UTF-8 sync code roundtrip preserve Cyrillic/Kazakh data', () => {
+  let store = createDefaultStore();
+  store = createStudentProfile(store, 'Жантас Тұрсын');
+  assert.equal(store.profiles.length, 2);
+
+  const profile = createDefaultProfile('Айгерим · ҚазҰПУ', {
+    ...DEFAULT_PROGRESS,
+    completedLectures: [1, 4, 13],
+    answeredCorrectIds: ['l1-q1', 'l13-q1'],
+    masteredCardIds: ['fc-1', 'fc-25'],
+    bestExamScore: 93,
+    examsTaken: 1,
+  });
+
+  const code = encodeProfileSyncCode(profile);
+  assert.ok(code.startsWith('ECO1:'));
+
+  const decoded = decodeSyncCodeOrJson(`https://saprans.github.io/ecosession/#sync=${code.slice(5)}`);
+  assert.ok(decoded?.profile);
+  assert.equal(decoded.profile.name, 'Айгерим · ҚазҰПУ');
+  assert.deepEqual(decoded.profile.progress.completedLectures, [1, 4, 13]);
+  assert.equal(decoded.profile.progress.bestExamScore, 93);
+
+  store = deleteStudentProfile(store, store.activeProfileId);
+  assert.equal(store.profiles.length, 1);
+  // Deleting last remaining profile is prevented
+  store = deleteStudentProfile(store, store.activeProfileId);
+  assert.equal(store.profiles.length, 1);
+});
+
+test('methodology bank items have valid bilingual fields and lecture references', () => {
+  assert.equal(METHODOLOGY_STEPS.length, 4);
+  assert.ok(FORMULA_CHEATSHEET.length >= 6);
+  assert.ok(ELIMINATION_RULES.length >= 5);
+  assert.equal(EXAM_TRAP_RULES.length, 13);
+  assert.equal(FLASHCARDS.length, 30);
+
+  for (const item of FORMULA_CHEATSHEET) {
+    assert.ok(item.lectureId >= 1 && item.lectureId <= 15);
+    assert.ok(item.titleRu.length > 3 && item.titleKz.length > 3);
+  }
+  for (const rule of ELIMINATION_RULES) {
+    assert.ok(rule.lectureId >= 1 && rule.lectureId <= 15);
+    assert.ok(rule.answerCueRu.length > 5 && rule.answerCueKz.length > 5);
+  }
 });

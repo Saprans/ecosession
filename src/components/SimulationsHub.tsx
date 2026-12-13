@@ -97,11 +97,11 @@ export function SimulationsHub({
         </button>
       </div>
 
-      {/* Segmented Simulator Switcher */}
+      {/* Segmented Simulator Switcher (horizontal scroll on phones) */}
       <div
         role="tablist"
         aria-label={lang === 'ru' ? 'Выбор симуляции' : 'Симуляцияны таңдау'}
-        className="flex flex-wrap items-center gap-1.5 rounded-xl bg-[#EDF2F0] p-1.5 border border-[#DCE5E0]"
+        className="flex items-center gap-1.5 overflow-x-auto no-scrollbar rounded-xl bg-[#EDF2F0] p-1.5 border border-[#DCE5E0]"
       >
         {SIM_TABS.map((tab) => {
           const isActive = tab.id === activeSim;
@@ -112,7 +112,7 @@ export function SimulationsHub({
               role="tab"
               aria-selected={isActive}
               onClick={() => onSelectSim(tab.id)}
-              className={`px-3.5 py-2 text-xs font-semibold rounded-lg transition-all whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`px-3.5 py-2 min-h-[40px] text-xs font-semibold rounded-lg transition-all whitespace-nowrap shrink-0 cursor-pointer ${
                 isActive
                   ? 'bg-white text-[#0F241D] shadow-xs'
                   : 'text-[#4A5F57] hover:text-[#0F241D]'

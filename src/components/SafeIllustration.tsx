@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Layers } from 'lucide-react';
 
 interface SafeIllustrationProps {
@@ -18,6 +18,10 @@ export function SafeIllustration({
 }: SafeIllustrationProps) {
   const [failed, setFailed] = useState(false);
 
+  useEffect(() => {
+    setFailed(false);
+  }, [src]);
+
   return (
     <figure className={`overflow-hidden rounded-xl border border-[#DCE5E0] bg-[#EDF2F0] ${className}`}>
       <div className="relative w-full h-full overflow-hidden">
@@ -30,6 +34,7 @@ export function SafeIllustration({
           <img
             src={src}
             alt={alt}
+            loading="lazy"
             referrerPolicy="no-referrer"
             onError={() => setFailed(true)}
             className={`h-full w-full object-cover transition-transform duration-500 ${

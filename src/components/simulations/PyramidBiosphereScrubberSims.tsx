@@ -38,12 +38,12 @@ export function PyramidSim({ lang }: SimProps) {
           {/* Level III: Predator */}
           <motion.div
             layout
-            className="w-[34%] min-w-[180px] rounded-lg border border-[#C27803]/40 bg-[#FEF3C7] px-4 py-3.5 text-center"
+            className="w-[74%] sm:w-[44%] min-w-[180px] rounded-lg border border-[#C27803]/40 bg-[#FEF3C7] px-3 sm:px-4 py-3 sm:py-3.5 text-center"
           >
             <div className="text-[11px] font-semibold text-[#92400E]">
               {lang === 'ru' ? 'III · Хищники (Лиса / Волк) · 1%' : 'III · Жыртқыш (Түлкі / Қасқыр) · 1%'}
             </div>
-            <div className="mt-1 font-mono text-lg font-bold text-[#78350F] tabular-nums">
+            <div className="mt-1 font-mono text-base sm:text-lg font-bold text-[#78350F] tabular-nums">
               {predatorMass.toLocaleString()} кг · {energyTop} Дж
             </div>
           </motion.div>
@@ -51,12 +51,12 @@ export function PyramidSim({ lang }: SimProps) {
           {/* Level II: Herbivore */}
           <motion.div
             layout
-            className="w-[62%] min-w-[230px] rounded-lg border border-[#0369A1]/35 bg-[#E0F2FE] px-4 py-4 text-center"
+            className="w-[88%] sm:w-[68%] min-w-[220px] rounded-lg border border-[#0369A1]/35 bg-[#E0F2FE] px-3 sm:px-4 py-3.5 sm:py-4 text-center"
           >
             <div className="text-xs font-semibold text-[#075985]">
               {lang === 'ru' ? 'II · Консументы I (Зайцы / Овцы) · 10%' : 'II · Алғашқы консумент (Қоян / Қой) · 10%'}
             </div>
-            <div className="mt-1 font-mono text-xl font-bold text-[#0C4A6E] tabular-nums">
+            <div className="mt-1 font-mono text-lg sm:text-xl font-bold text-[#0C4A6E] tabular-nums">
               {herbivoreMass.toLocaleString()} кг · {energyMid.toLocaleString()} Дж
             </div>
           </motion.div>
@@ -64,18 +64,18 @@ export function PyramidSim({ lang }: SimProps) {
           {/* Level I: Producers */}
           <motion.div
             layout
-            className="w-[92%] rounded-lg border border-[#0B7A53]/40 bg-[#D1FAE5] px-4 py-5 text-center"
+            className="w-full sm:w-[92%] rounded-lg border border-[#0B7A53]/40 bg-[#D1FAE5] px-3 sm:px-4 py-4 sm:py-5 text-center"
           >
             <div className="text-xs font-semibold text-[#065F46]">
               {lang === 'ru' ? 'I · Продуценты (Луговые растения) · 100%' : 'I · Продуценттер (Алқаптағы өсімдіктер) · 100%'}
             </div>
-            <div className="mt-1 font-mono text-2xl font-bold text-[#064E3B] tabular-nums">
+            <div className="mt-1 font-mono text-xl sm:text-2xl font-bold text-[#064E3B] tabular-nums">
               {plantMass.toLocaleString()} кг · {energyBase.toLocaleString()} Дж
             </div>
           </motion.div>
 
           {/* Decomposers Return Loop */}
-          <div className="mt-2 w-[92%] rounded-lg border border-dashed border-[#94A3B8] bg-[#F7F9F8] px-4 py-2.5 text-center text-xs text-[#355246]">
+          <div className="mt-2 w-full sm:w-[92%] rounded-lg border border-dashed border-[#94A3B8] bg-[#F7F9F8] px-4 py-2.5 text-center text-xs text-[#355246]">
             <strong>{lang === 'ru' ? 'Редуценты (грибы и микробы):' : 'Редуценттер (грибтер, микробтар):'}</strong>{' '}
             {lang === 'ru'
               ? 'возвращают мёртвую органику всех 3 ступеней обратно в минералы для растений'
@@ -447,22 +447,22 @@ export function ScrubberSim({ lang }: SimProps) {
         </div>
 
         {/* Live Metrics Bar */}
-        <div className="mt-5 grid grid-cols-3 gap-3 border-t border-[#DCE5E0] pt-4">
-          <div className="rounded-lg bg-[#F7F9F8] p-3 border border-[#DCE5E0]">
-            <div className="text-[11px] text-[#4A5F57]">{lang === 'ru' ? 'Общий КПД (ПК)' : 'Жалпы ПӘК (ПК)'}</div>
-            <div className="font-mono text-xl font-bold text-[#0B7A53] tabular-nums">
+        <div className="mt-5 grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-3 border-t border-[#DCE5E0] pt-4">
+          <div className="rounded-lg bg-[#F7F9F8] p-3 border border-[#DCE5E0] min-w-0">
+            <div className="text-[11px] text-[#4A5F57] truncate">{lang === 'ru' ? 'Общий КПД (ПК)' : 'Жалпы ПӘК (ПК)'}</div>
+            <div className="font-mono text-lg sm:text-xl font-bold text-[#0B7A53] tabular-nums">
               {(result.combinedEfficiency * 100).toFixed(2)}%
             </div>
           </div>
-          <div className="rounded-lg bg-[#F7F9F8] p-3 border border-[#DCE5E0]">
-            <div className="text-[11px] text-[#4A5F57]">{lang === 'ru' ? 'Проскок K = Cк/Cш' : 'Өтіп кету K'}</div>
-            <div className="font-mono text-xl font-bold text-[#0F241D] tabular-nums">
+          <div className="rounded-lg bg-[#F7F9F8] p-3 border border-[#DCE5E0] min-w-0">
+            <div className="text-[11px] text-[#4A5F57] truncate">{lang === 'ru' ? 'Проскок K = Cк/Cш' : 'Өтіп кету K'}</div>
+            <div className="font-mono text-lg sm:text-xl font-bold text-[#0F241D] tabular-nums">
               {result.penetrationFactorK}×
             </div>
           </div>
-          <div className="rounded-lg bg-[#F7F9F8] p-3 border border-[#DCE5E0]">
-            <div className="text-[11px] text-[#4A5F57]">{lang === 'ru' ? 'Лимит ШРШ (ПДВ)' : 'ШРШ шегі'}</div>
-            <div className="font-mono text-xl font-bold text-[#0369A1] tabular-nums">
+          <div className="rounded-lg bg-[#F7F9F8] p-3 border border-[#DCE5E0] min-w-0">
+            <div className="text-[11px] text-[#4A5F57] truncate">{lang === 'ru' ? 'Лимит ШРШ (ПДВ)' : 'ШРШ шегі'}</div>
+            <div className="font-mono text-lg sm:text-xl font-bold text-[#0369A1] tabular-nums">
               {result.shrsLimit} г/с
             </div>
           </div>

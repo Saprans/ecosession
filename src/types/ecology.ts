@@ -123,11 +123,81 @@ export interface ExamAttemptRecord {
   grade: string;
 }
 
+export interface MethodologyStep {
+  id: string;
+  stepNum: string;
+  durationRu: string;
+  durationKz: string;
+  titleRu: string;
+  titleKz: string;
+  summaryRu: string;
+  summaryKz: string;
+  actionLabelRu: string;
+  actionLabelKz: string;
+  targetSection: AppSection;
+  targetSim?: SimulationId;
+}
+
+export interface FormulaCheatItem {
+  id: string;
+  lectureId: number;
+  formula: string;
+  titleRu: string;
+  titleKz: string;
+  meaningRu: string;
+  meaningKz: string;
+  exampleRu: string;
+  exampleKz: string;
+  linkedSim?: SimulationId;
+}
+
+export interface EliminationRule {
+  id: string;
+  badgeRu: string;
+  badgeKz: string;
+  patternRu: string;
+  patternKz: string;
+  answerCueRu: string;
+  answerCueKz: string;
+  lectureId: number;
+}
+
+export interface SavedQuizSession {
+  mode: 'practice' | 'exam' | 'mistakes';
+  examSize: 15 | 30 | 45;
+  lectureFilter: number | 'all';
+  questionIds: string[];
+  answers: Record<string, number>;
+  currentIdx: number;
+  submitted: boolean;
+  secondsLeft: number;
+  updatedAt: number;
+}
+
 export interface StudyProgress {
   completedLectures: number[];
   answeredCorrectIds: string[];
   mistakeIds: string[];
+  masteredCardIds?: string[];
   bestExamScore: number | null;
   examsTaken: number;
   examHistory?: ExamAttemptRecord[];
+  activeQuiz?: SavedQuizSession | null;
+  lastSection?: AppSection;
+  lastLectureId?: number;
+  lastSim?: SimulationId;
+  updatedAt?: number;
+}
+
+export interface StudentProfile {
+  id: string;
+  name: string;
+  createdAt: number;
+  progress: StudyProgress;
+}
+
+export interface ProfilesStore {
+  version: 2;
+  activeProfileId: string;
+  profiles: StudentProfile[];
 }

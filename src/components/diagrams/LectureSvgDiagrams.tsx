@@ -7,7 +7,7 @@ interface LectureSvgDiagramProps {
 }
 
 /**
- * 12 bespoke, coded, animated scientific SVG schematics — one tailored to each
+ * 15 bespoke, coded, animated scientific SVG schematics — one tailored to each
  * week of the Ecology & Sustainable Development course (Kazakh + Russian).
  */
 export function LectureSvgDiagram({ lectureId, lang }: LectureSvgDiagramProps) {

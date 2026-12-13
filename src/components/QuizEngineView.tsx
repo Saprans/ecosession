@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import {
   CheckCircle2,
@@ -10,10 +10,18 @@ import {
   Award,
   BookOpen,
   Languages,
+  ChevronDown,
+  ChevronUp,
 } from 'lucide-react';
 import { LECTURES } from '../data/lectures';
 import { QUIZ_QUESTIONS } from '../data/questions';
-import type { ExamAttemptRecord, QuizQuestion, StudyLang, StudyProgress } from '../types/ecology';
+import type {
+  ExamAttemptRecord,
+  QuizQuestion,
+  SavedQuizSession,
+  StudyLang,
+  StudyProgress,
+} from '../types/ecology';
 import { buildExamQuestions, calculateExamSummary } from '../utils/examEngine';
 
 export type QuizMode = 'practice' | 'exam' | 'mistakes';
@@ -28,10 +36,12 @@ interface QuizEngineViewProps {
   progress: StudyProgress;
   onRecordAnswer: (questionId: string, isCorrect: boolean) => void;
   onFinishMockExam: (record: ExamAttemptRecord) => void;
+  onUpdateActiveQuiz: (session: SavedQuizSession | null) => void;
   onOpenLecture: (lectureId: number) => void;
 }
 
 const OPTION_LETTERS = ['A', 'B', 'C', 'D'] as const;
+const QUESTION_MAP = new Map(QUIZ_QUESTIONS.map((q) => [q.id, q]));
 
 export function QuizEngineView({
   lang,
@@ -42,6 +52,7 @@ export function QuizEngineView({
   progress,
   onRecordAnswer,
   onFinishMockExam,
+  onUpdateActiveQuiz,
   onOpenLecture,
 }: QuizEngineViewProps) {
   const [mode, setMode] = useState<QuizMode>(initialMode);
@@ -53,54 +64,116 @@ export function QuizEngineView({
   const [submitted, setSubmitted] = useState<boolean>(false);
   const [secondsLeft, setSecondsLeft] = useState<number>(30 * 60);
   const [ruPeekOpen, setRuPeekOpen] = useState<boolean>(false);
+  const [mobileMapOpen, setMobileMapOpen] = useState<boolean>(false);
+  const [autoSubmittedByTimer, setAutoSubmittedByTimer] = useState<boolean>(false);
+
+  const hydratedRef = useRef<boolean>(false);
+  const lastNonceRef = useRef<number>(0);
 
   const totalQuestions = QUIZ_QUESTIONS.length;
   const totalLectures = LECTURES.length;
   const dualHelper = lang === 'kz' && showRuHelper;
+
+  const buildSessionSnapshot = (
+    nextMode: QuizMode,
+    nextFilter: number | 'all',
+    nextExamSize: ExamSize,
+    nextQuestions: QuizQuestion[],
+    nextAnswers: Record<string, number>,
+    nextIdx: number,
+    nextSubmitted: boolean,
+    nextSeconds: number
+  ): SavedQuizSession | null => {
+    if (nextQuestions.length === 0) return null;
+    return {
+      mode: nextMode,
+      examSize: nextExamSize,
+      lectureFilter: nextFilter,
+      questionIds: nextQuestions.map((q) => q.id),
+      answers: nextAnswers,
+      currentIdx: nextIdx,
+      submitted: nextSubmitted,
+      secondsLeft: nextSeconds,
+      updatedAt: Date.now(),
+    };
+  };
 
   const startSession = (
     nextMode: QuizMode,
     nextFilter: number | 'all',
     nextExamSize: ExamSize = examSize
   ) => {
+    const nextSeconds = nextExamSize * 60;
+    let built: QuizQuestion[] = [];
+    if (nextMode === 'mistakes') {
+      built = buildExamQuestions(QUIZ_QUESTIONS, {
+        onlyMistakeIds: progress.mistakeIds,
+        seed: Date.now(),
+      });
+    } else if (nextMode === 'exam') {
+      built = buildExamQuestions(QUIZ_QUESTIONS, {
+        lectureId: 'all',
+        count: nextExamSize,
+        balanced: true,
+        seed: Date.now(),
+      });
+    } else {
+      built = buildExamQuestions(QUIZ_QUESTIONS, {
+        lectureId: nextFilter,
+        count: nextFilter === 'all' ? totalQuestions : 7,
+        balanced: false,
+        seed: Date.now(),
+      });
+    }
+
     setMode(nextMode);
     setLectureFilter(nextFilter);
     setExamSize(nextExamSize);
+    setQuestions(built);
     setAnswers({});
     setCurrentIdx(0);
     setSubmitted(false);
     setRuPeekOpen(false);
-    setSecondsLeft(nextExamSize * 60);
+    setMobileMapOpen(false);
+    setAutoSubmittedByTimer(false);
+    setSecondsLeft(nextSeconds);
 
-    if (nextMode === 'mistakes') {
-      setQuestions(
-        buildExamQuestions(QUIZ_QUESTIONS, {
-          onlyMistakeIds: progress.mistakeIds,
-          seed: Date.now(),
-        })
-      );
-    } else if (nextMode === 'exam') {
-      setQuestions(
-        buildExamQuestions(QUIZ_QUESTIONS, {
-          lectureId: 'all',
-          count: nextExamSize,
-          balanced: true,
-          seed: Date.now(),
-        })
-      );
-    } else {
-      setQuestions(
-        buildExamQuestions(QUIZ_QUESTIONS, {
-          lectureId: nextFilter,
-          count: nextFilter === 'all' ? totalQuestions : 7,
-          balanced: false,
-          seed: Date.now(),
-        })
-      );
-    }
+    onUpdateActiveQuiz(
+      buildSessionSnapshot(nextMode, nextFilter, nextExamSize, built, {}, 0, false, nextSeconds)
+    );
   };
 
   useEffect(() => {
+    // Explicit launch from Hero / Lecture / Header / Mistakes button
+    if (sessionNonce > 0 && sessionNonce !== lastNonceRef.current) {
+      lastNonceRef.current = sessionNonce;
+      hydratedRef.current = true;
+      startSession(initialMode, initialLectureFilter, examSize);
+      return;
+    }
+
+    if (hydratedRef.current) return;
+    hydratedRef.current = true;
+
+    const saved = progress.activeQuiz;
+    if (saved && saved.questionIds.length > 0) {
+      const restored = saved.questionIds
+        .map((id) => QUESTION_MAP.get(id))
+        .filter((q): q is QuizQuestion => Boolean(q));
+      if (restored.length > 0) {
+        setMode(saved.mode);
+        setExamSize(saved.examSize);
+        setLectureFilter(saved.lectureFilter);
+        setQuestions(restored);
+        setAnswers(saved.answers);
+        setCurrentIdx(Math.min(saved.currentIdx, restored.length - 1));
+        setSubmitted(saved.submitted);
+        setSecondsLeft(saved.secondsLeft);
+        setAutoSubmittedByTimer(false);
+        return;
+      }
+    }
+
     startSession(initialMode, initialLectureFilter, examSize);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialMode, initialLectureFilter, sessionNonce]);
@@ -109,6 +182,24 @@ export function QuizEngineView({
   useEffect(() => {
     setRuPeekOpen(false);
   }, [currentIdx]);
+
+  // Keep persisted quiz state synced when answers / index / submitted change
+  useEffect(() => {
+    if (!hydratedRef.current || questions.length === 0) return;
+    onUpdateActiveQuiz(
+      buildSessionSnapshot(
+        mode,
+        lectureFilter,
+        examSize,
+        questions,
+        answers,
+        currentIdx,
+        submitted,
+        secondsLeft
+      )
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mode, lectureFilter, examSize, questions, answers, currentIdx, submitted]);
 
   // Countdown timer strictly for timed mock exam
   useEffect(() => {
@@ -124,6 +215,35 @@ export function QuizEngineView({
     }, 1000);
     return () => window.clearInterval(id);
   }, [mode, submitted, questions.length]);
+
+  // Periodically save timer state to activeQuiz outside state updater
+  useEffect(() => {
+    if (!hydratedRef.current || mode !== 'exam' || submitted || questions.length === 0) return;
+    if (secondsLeft % 5 === 0 || secondsLeft === 0) {
+      onUpdateActiveQuiz(
+        buildSessionSnapshot(
+          mode,
+          lectureFilter,
+          examSize,
+          questions,
+          answers,
+          currentIdx,
+          submitted,
+          secondsLeft
+        )
+      );
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [secondsLeft]);
+
+  // Auto-submit mock exam if timer reaches 00:00
+  useEffect(() => {
+    if (mode === 'exam' && !submitted && questions.length > 0 && secondsLeft === 0) {
+      setAutoSubmittedByTimer(true);
+      handleFinishSession();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [secondsLeft, mode, submitted, questions.length]);
 
   const currentQuestion = questions[currentIdx];
   const answeredCount = Object.keys(answers).length;
@@ -341,18 +461,25 @@ export function QuizEngineView({
                   ? 'Итог тренировки'
                   : 'Жаттығу қорытындысы'}
               </div>
-              <div className="flex items-baseline gap-4">
-                <span className="font-mono text-5xl font-bold text-[#0F241D] tabular-nums">
+              <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+                <span className="font-mono text-4xl sm:text-5xl font-bold text-[#0F241D] tabular-nums">
                   {summary.percentage}%
                 </span>
                 <span
-                  className={`font-mono text-2xl font-bold ${
+                  className={`font-mono text-xl sm:text-2xl font-bold ${
                     summary.passed ? 'text-[#0B7A53]' : 'text-[#C81E1E]'
                   }`}
                 >
                   {summary.letterGrade} · GPA {summary.gpa.toFixed(2)}
                 </span>
               </div>
+              {autoSubmittedByTimer && (
+                <p className="text-xs font-semibold text-[#B45309]">
+                  {lang === 'ru'
+                    ? 'Время вышло — экзамен завершён автоматически.'
+                    : 'Уақыт аяқталды — емтихан автоматты түрде аяқталды.'}
+                </p>
+              )}
               <p className="text-sm text-[#355246]">
                 {lang === 'ru'
                   ? `Верных ответов: ${summary.correctCount} из ${summary.totalCount}. `
@@ -364,6 +491,9 @@ export function QuizEngineView({
                   : lang === 'ru'
                   ? 'Нужно подтянуть слабые лекции ниже.'
                   : 'Төмендегі әлсіз дәрістерді қайталап шық.'}
+              </p>
+              <p className="text-[11px] font-medium text-[#64748B]">
+                ЭкоСессия · made by Tursyn Zhantas
               </p>
 
               <div className="pt-3 flex flex-wrap gap-2.5">
@@ -555,6 +685,64 @@ export function QuizEngineView({
                     </div>
                   )}
                 </div>
+              </div>
+
+              {/* Mobile Quick Question Map Bar (< lg) */}
+              <div className="lg:hidden rounded-xl border border-[#DCE5E0] bg-[#F7F9F8] p-2.5 space-y-2">
+                <div className="flex items-center justify-between gap-2 text-[11px] font-semibold text-[#355246]">
+                  <span className="tabular-nums">
+                    {lang === 'ru'
+                      ? `Отвечено: ${answeredCount} из ${questions.length}`
+                      : `Жауап берілді: ${answeredCount} / ${questions.length}`}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setMobileMapOpen((v) => !v)}
+                    aria-expanded={mobileMapOpen}
+                    className="inline-flex items-center gap-1 text-[#0B7A53] font-bold cursor-pointer"
+                  >
+                    {lang === 'ru' ? 'Карта вопросов' : 'Сұрақ картасы'}
+                    {mobileMapOpen ? (
+                      <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
+                    ) : (
+                      <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+                    )}
+                  </button>
+                </div>
+                {mobileMapOpen && (
+                  <div className="grid grid-cols-6 gap-1.5 max-h-40 overflow-y-auto pt-1">
+                    {questions.map((q, idx) => {
+                      const ans = answers[q.id];
+                      const isCurrent = idx === currentIdx;
+                      let cellClass = 'border-[#DCE5E0] bg-white text-[#4A5F57]';
+                      if (ans !== undefined) {
+                        if (mode === 'exam') {
+                          cellClass = 'border-[#0369A1]/40 bg-[#E0F2FE] text-[#075985]';
+                        } else if (ans === q.correctIndex) {
+                          cellClass = 'border-[#0B7A53]/40 bg-[#ECFDF5] text-[#065F46]';
+                        } else {
+                          cellClass = 'border-[#DC2626]/40 bg-[#FEF2F2] text-[#991B1B]';
+                        }
+                      }
+                      if (isCurrent) {
+                        cellClass += ' ring-2 ring-[#0F241D]';
+                      }
+                      return (
+                        <button
+                          key={q.id}
+                          type="button"
+                          onClick={() => {
+                            setCurrentIdx(idx);
+                            setMobileMapOpen(false);
+                          }}
+                          className={`h-8 rounded-md border font-mono text-xs font-bold tabular-nums cursor-pointer ${cellClass}`}
+                        >
+                          {idx + 1}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
 
               {/* Question Prompt */}

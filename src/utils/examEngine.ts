@@ -1,4 +1,11 @@
-import type { QuizQuestion, StudyProgress } from '../types/ecology';
+import type {
+  AppSection,
+  ExamAttemptRecord,
+  QuizQuestion,
+  SavedQuizSession,
+  SimulationId,
+  StudyProgress,
+} from '../types/ecology';
 
 export const STORAGE_KEY = 'ecosessiya_study_progress_v1';
 
@@ -6,29 +13,168 @@ export const DEFAULT_PROGRESS: StudyProgress = {
   completedLectures: [],
   answeredCorrectIds: [],
   mistakeIds: [],
+  masteredCardIds: [],
   bestExamScore: null,
   examsTaken: 0,
   examHistory: [],
+  activeQuiz: null,
+  lastSection: 'lectures',
+  lastLectureId: 1,
+  lastSim: 'tolerance',
+  updatedAt: 0,
 };
+
+const VALID_SECTIONS = new Set<AppSection>(['lectures', 'simulations', 'logic', 'quiz']);
+const VALID_SIMS = new Set<SimulationId>(['tolerance', 'population', 'pyramid', 'biosphere', 'scrubber']);
+
+function uniqueNumbers(arr: unknown[]): number[] {
+  const seen = new Set<number>();
+  for (const item of arr) {
+    if (typeof item === 'number' && Number.isFinite(item) && item >= 1 && item <= 15) {
+      seen.add(Math.trunc(item));
+    }
+  }
+  return Array.from(seen).sort((a, b) => a - b);
+}
+
+function uniqueStrings(arr: unknown[]): string[] {
+  const seen = new Set<string>();
+  for (const item of arr) {
+    if (typeof item === 'string' && item.trim().length > 0) {
+      seen.add(item);
+    }
+  }
+  return Array.from(seen);
+}
+
+function sanitizeExamHistory(raw: unknown): ExamAttemptRecord[] {
+  if (!Array.isArray(raw)) return [];
+  const out: ExamAttemptRecord[] = [];
+  for (const item of raw.slice(0, 12)) {
+    if (!item || typeof item !== 'object') continue;
+    const rec = item as Partial<ExamAttemptRecord>;
+    if (
+      typeof rec.date === 'string' &&
+      typeof rec.correct === 'number' &&
+      typeof rec.total === 'number' &&
+      typeof rec.percentage === 'number' &&
+      typeof rec.grade === 'string'
+    ) {
+      out.push({
+        date: rec.date,
+        correct: Math.max(0, Math.trunc(rec.correct)),
+        total: Math.max(0, Math.trunc(rec.total)),
+        percentage: Math.max(0, Math.min(100, Math.trunc(rec.percentage))),
+        grade: rec.grade,
+      });
+    }
+  }
+  return out;
+}
+
+export function sanitizeSavedQuiz(raw: unknown): SavedQuizSession | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const q = raw as Partial<SavedQuizSession>;
+  const mode = q.mode === 'exam' || q.mode === 'mistakes' || q.mode === 'practice' ? q.mode : null;
+  if (!mode) return null;
+  const examSize = q.examSize === 15 || q.examSize === 30 || q.examSize === 45 ? q.examSize : 30;
+  const lectureFilter =
+    q.lectureFilter === 'all' ||
+    (typeof q.lectureFilter === 'number' && q.lectureFilter >= 1 && q.lectureFilter <= 15)
+      ? q.lectureFilter
+      : 'all';
+  const questionIds = Array.isArray(q.questionIds)
+    ? q.questionIds.filter((s): s is string => typeof s === 'string')
+    : [];
+  if (questionIds.length === 0) return null;
+
+  const answers: Record<string, number> = {};
+  if (q.answers && typeof q.answers === 'object') {
+    for (const [k, v] of Object.entries(q.answers)) {
+      if (typeof v === 'number' && v >= 0 && v <= 3) {
+        answers[k] = Math.trunc(v);
+      }
+    }
+  }
+
+  const currentIdx =
+    typeof q.currentIdx === 'number' && Number.isFinite(q.currentIdx)
+      ? Math.max(0, Math.min(questionIds.length - 1, Math.trunc(q.currentIdx)))
+      : 0;
+  const secondsLeft =
+    typeof q.secondsLeft === 'number' && Number.isFinite(q.secondsLeft)
+      ? Math.max(0, Math.trunc(q.secondsLeft))
+      : examSize * 60;
+
+  return {
+    mode,
+    examSize,
+    lectureFilter,
+    questionIds,
+    answers,
+    currentIdx,
+    submitted: Boolean(q.submitted),
+    secondsLeft,
+    updatedAt: typeof q.updatedAt === 'number' && Number.isFinite(q.updatedAt) ? q.updatedAt : Date.now(),
+  };
+}
 
 export function sanitizeProgress(raw: unknown): StudyProgress | null {
   if (!raw || typeof raw !== 'object') return null;
   const parsed = raw as Partial<StudyProgress>;
+  const hasKnownKey =
+    'completedLectures' in parsed ||
+    'answeredCorrectIds' in parsed ||
+    'mistakeIds' in parsed ||
+    'masteredCardIds' in parsed ||
+    'bestExamScore' in parsed ||
+    'examsTaken' in parsed ||
+    'examHistory' in parsed ||
+    'activeQuiz' in parsed;
+  if (!hasKnownKey) return null;
+
   return {
     completedLectures: Array.isArray(parsed.completedLectures)
-      ? parsed.completedLectures.filter((n): n is number => typeof n === 'number')
+      ? uniqueNumbers(parsed.completedLectures)
       : [],
     answeredCorrectIds: Array.isArray(parsed.answeredCorrectIds)
-      ? parsed.answeredCorrectIds.filter((s): s is string => typeof s === 'string')
+      ? uniqueStrings(parsed.answeredCorrectIds)
       : [],
     mistakeIds: Array.isArray(parsed.mistakeIds)
-      ? parsed.mistakeIds.filter((s): s is string => typeof s === 'string')
+      ? uniqueStrings(parsed.mistakeIds)
       : [],
-    bestExamScore: typeof parsed.bestExamScore === 'number' ? parsed.bestExamScore : null,
-    examsTaken: typeof parsed.examsTaken === 'number' ? parsed.examsTaken : 0,
-    examHistory: Array.isArray(parsed.examHistory)
-      ? parsed.examHistory.slice(0, 12)
+    masteredCardIds: Array.isArray(parsed.masteredCardIds)
+      ? uniqueStrings(parsed.masteredCardIds)
       : [],
+    bestExamScore:
+      typeof parsed.bestExamScore === 'number' && Number.isFinite(parsed.bestExamScore)
+        ? Math.max(0, Math.min(100, Math.trunc(parsed.bestExamScore)))
+        : null,
+    examsTaken:
+      typeof parsed.examsTaken === 'number' && Number.isFinite(parsed.examsTaken)
+        ? Math.max(0, Math.trunc(parsed.examsTaken))
+        : 0,
+    examHistory: sanitizeExamHistory(parsed.examHistory),
+    activeQuiz: sanitizeSavedQuiz(parsed.activeQuiz),
+    lastSection:
+      typeof parsed.lastSection === 'string' && VALID_SECTIONS.has(parsed.lastSection as AppSection)
+        ? (parsed.lastSection as AppSection)
+        : 'lectures',
+    lastLectureId:
+      typeof parsed.lastLectureId === 'number' &&
+      Number.isFinite(parsed.lastLectureId) &&
+      parsed.lastLectureId >= 1 &&
+      parsed.lastLectureId <= 15
+        ? Math.trunc(parsed.lastLectureId)
+        : 1,
+    lastSim:
+      typeof parsed.lastSim === 'string' && VALID_SIMS.has(parsed.lastSim as SimulationId)
+        ? (parsed.lastSim as SimulationId)
+        : 'tolerance',
+    updatedAt:
+      typeof parsed.updatedAt === 'number' && Number.isFinite(parsed.updatedAt)
+        ? parsed.updatedAt
+        : 0,
   };
 }
 
@@ -71,6 +217,7 @@ export function recordQuestionOutcome(
     ...progress,
     answeredCorrectIds: Array.from(correctSet),
     mistakeIds: Array.from(mistakeSet),
+    updatedAt: Date.now(),
   };
 }
 
@@ -82,7 +229,62 @@ export function toggleLectureCompleted(
   const completedLectures = exists
     ? progress.completedLectures.filter((id) => id !== lectureId)
     : [...progress.completedLectures, lectureId].sort((a, b) => a - b);
-  return { ...progress, completedLectures };
+  return { ...progress, completedLectures, updatedAt: Date.now() };
+}
+
+export function toggleCardMastered(
+  progress: StudyProgress,
+  cardId: string,
+  mastered: boolean
+): StudyProgress {
+  const set = new Set(progress.masteredCardIds ?? []);
+  if (mastered) set.add(cardId);
+  else set.delete(cardId);
+  return { ...progress, masteredCardIds: Array.from(set), updatedAt: Date.now() };
+}
+
+export function mergeProgress(base: StudyProgress, incoming: StudyProgress): StudyProgress {
+  const completedSet = new Set([...base.completedLectures, ...incoming.completedLectures]);
+  const correctSet = new Set([...base.answeredCorrectIds, ...incoming.answeredCorrectIds]);
+  const mistakeSet = new Set([...base.mistakeIds, ...incoming.mistakeIds]);
+  for (const id of correctSet) {
+    mistakeSet.delete(id);
+  }
+  const masteredSet = new Set([
+    ...(base.masteredCardIds ?? []),
+    ...(incoming.masteredCardIds ?? []),
+  ]);
+
+  const historyMap = new Map<string, ExamAttemptRecord>();
+  for (const rec of [...(incoming.examHistory ?? []), ...(base.examHistory ?? [])]) {
+    const key = `${rec.date}|${rec.correct}|${rec.total}|${rec.percentage}|${rec.grade}`;
+    if (!historyMap.has(key)) historyMap.set(key, rec);
+  }
+
+  const bestExamScore =
+    base.bestExamScore === null
+      ? incoming.bestExamScore
+      : incoming.bestExamScore === null
+      ? base.bestExamScore
+      : Math.max(base.bestExamScore, incoming.bestExamScore);
+
+  const pickNewerQuiz =
+    (incoming.activeQuiz?.updatedAt ?? 0) > (base.activeQuiz?.updatedAt ?? 0)
+      ? incoming.activeQuiz
+      : base.activeQuiz;
+
+  return {
+    ...base,
+    completedLectures: Array.from(completedSet).sort((a, b) => a - b),
+    answeredCorrectIds: Array.from(correctSet),
+    mistakeIds: Array.from(mistakeSet),
+    masteredCardIds: Array.from(masteredSet),
+    bestExamScore,
+    examsTaken: Math.max(base.examsTaken, incoming.examsTaken),
+    examHistory: Array.from(historyMap.values()).slice(0, 10),
+    activeQuiz: pickNewerQuiz ?? null,
+    updatedAt: Math.max(base.updatedAt ?? 0, incoming.updatedAt ?? 0, Date.now()),
+  };
 }
 
 /** Deterministic PRNG (Mulberry32) for testable shuffles */
