@@ -1,5 +1,5 @@
 import { motion, AnimatePresence } from 'motion/react';
-import type { SimulationId, StudyLang } from '../types/ecology';
+import type { SimulationId, StickerStatKey, StudyLang } from '../types/ecology';
 import { ToleranceSim } from './simulations/ToleranceSim';
 import { PopulationSim } from './simulations/PopulationSim';
 import {
@@ -13,6 +13,7 @@ interface SimulationsHubProps {
   activeSim: SimulationId;
   onSelectSim: (id: SimulationId) => void;
   onStartLectureQuiz: (lectureId: number) => void;
+  onStickerEvent?: (key: StickerStatKey, summary: string) => void;
 }
 
 const SIM_TABS: {
@@ -82,6 +83,7 @@ export function SimulationsHub({
   activeSim,
   onSelectSim,
   onStartLectureQuiz,
+  onStickerEvent,
 }: SimulationsHubProps) {
   const currentTab = SIM_TABS.find((t) => t.id === activeSim) ?? SIM_TABS[0];
 
@@ -155,11 +157,11 @@ export function SimulationsHub({
           exit={{ opacity: 0, y: -6 }}
           transition={{ duration: 0.18 }}
         >
-          {activeSim === 'tolerance' && <ToleranceSim lang={lang} />}
+          {activeSim === 'tolerance' && <ToleranceSim lang={lang} onStickerEvent={onStickerEvent} />}
           {activeSim === 'population' && <PopulationSim lang={lang} />}
           {activeSim === 'pyramid' && <PyramidSim lang={lang} />}
-          {activeSim === 'biosphere' && <BiosphereSim lang={lang} />}
-          {activeSim === 'scrubber' && <ScrubberSim lang={lang} />}
+          {activeSim === 'biosphere' && <BiosphereSim lang={lang} onStickerEvent={onStickerEvent} />}
+          {activeSim === 'scrubber' && <ScrubberSim lang={lang} onStickerEvent={onStickerEvent} />}
         </motion.div>
       </AnimatePresence>
     </section>

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { X } from 'lucide-react';
 import type { StudyLang } from '../types/ecology';
@@ -8,6 +8,7 @@ interface ChibiGreeterProps {
   userId: string;
   displayName: string;
   lang: StudyLang;
+  onShown?: (isFirstVisit: boolean) => void;
 }
 
 const SPOTS = [
@@ -36,7 +37,7 @@ const RETURN_PHRASES_RU = [
  * - First visit after account login: 100% appearance chance in a random non-blocking screen spot.
  * - Subsequent page reloads / visits: 25% random appearance chance in a random spot.
  */
-export function ChibiGreeter({ userId, displayName, lang }: ChibiGreeterProps) {
+export function ChibiGreeter({ userId, displayName, lang, onShown }: ChibiGreeterProps) {
   const [state, setState] = useState<{
     visible: boolean;
     spotClass: string;
@@ -67,6 +68,16 @@ export function ChibiGreeter({ userId, displayName, lang }: ChibiGreeterProps) {
       phraseIdx,
     };
   });
+
+  // Report appearance once to sticker telemetry (guarded against React StrictMode double-effect)
+  const reportedRef = useRef(false);
+  useEffect(() => {
+    if (state.visible && !reportedRef.current) {
+      reportedRef.current = true;
+      onShown?.(state.isFirst);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Gently auto-dismiss after 14 seconds so she never permanently obscures UI
   useEffect(() => {

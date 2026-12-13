@@ -18,6 +18,7 @@ import type {
   ExamAttemptRecord,
   QuizQuestion,
   SavedQuizSession,
+  StickerStatKey,
   StudyLang,
   StudyProgress,
 } from '../types/ecology';
@@ -41,6 +42,7 @@ interface QuizEngineViewProps {
   onOpenLecture: (lectureId: number) => void;
   onToggleLectureCompleted?: (lectureId: number) => void;
   onNextAction?: () => void;
+  onStickerEvent?: (key: StickerStatKey, summary: string) => void;
 }
 
 const OPTION_LETTERS = ['A', 'B', 'C', 'D'] as const;
@@ -60,6 +62,7 @@ export function QuizEngineView({
   onOpenLecture,
   onToggleLectureCompleted,
   onNextAction,
+  onStickerEvent,
 }: QuizEngineViewProps) {
   const safeInitialFilter: number | 'all' =
     initialMode === 'practice' && initialLectureFilter === 'all'
@@ -302,6 +305,18 @@ export function QuizEngineView({
 
   const showSpeedStare = !submitted && Boolean(currentQuestion) && !isCurrentAnswered && questionStareSec >= 20;
 
+  // Report Speed hesitation trigger once per question
+  const lastSpeedReportedQRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (showSpeedStare && currentQuestion && lastSpeedReportedQRef.current !== currentQuestion.id) {
+      lastSpeedReportedQRef.current = currentQuestion.id;
+      onStickerEvent?.(
+        'speedShown',
+        `Словил(а) смотрящего Спида (>20с) на вопросе ${currentQuestion.id} (Дәріс #${currentQuestion.lectureId})`,
+      );
+    }
+  }, [showSpeedStare, currentQuestion, onStickerEvent]);
+
   const handleSelectOption = (optionIndex: number) => {
     if (!currentQuestion || submitted) return;
     if (mode !== 'exam' && answers[currentQuestion.id] !== undefined) return;
@@ -313,24 +328,40 @@ export function QuizEngineView({
   };
 
   const handleFinishSession = () => {
+    const finishSummary = calculateExamSummary(questions, answers);
     if (mode === 'exam') {
       for (const q of questions) {
         if (answers[q.id] !== undefined) {
           onRecordAnswer(q.id, answers[q.id] === q.correctIndex);
         }
       }
-      const summary = calculateExamSummary(questions, answers);
       const today = new Date().toLocaleDateString('kk-KZ', {
         day: '2-digit',
         month: '2-digit',
       });
       onFinishMockExam({
         date: today,
-        correct: summary.correctCount,
-        total: summary.totalCount,
-        percentage: summary.percentage,
-        grade: summary.letterGrade,
+        correct: finishSummary.correctCount,
+        total: finishSummary.totalCount,
+        percentage: finishSummary.percentage,
+        grade: finishSummary.letterGrade,
       });
+    }
+    if (finishSummary.percentage >= 80) {
+      onStickerEvent?.(
+        'happyCatShown',
+        `Получил(а) довольного кота на итоге теста (${finishSummary.percentage}%)`,
+      );
+    } else if (finishSummary.percentage >= 60) {
+      onStickerEvent?.(
+        'puddingShown',
+        `Получил(а) трясущийся пудинг на итоге теста (${finishSummary.percentage}%)`,
+      );
+    } else {
+      onStickerEvent?.(
+        'facepalmShown',
+        `Получил(а) фейспалм Джона Хилла на итоге теста (${finishSummary.percentage}%)`,
+      );
     }
     setSubmitted(true);
   };

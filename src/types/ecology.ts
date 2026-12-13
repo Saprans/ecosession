@@ -242,6 +242,18 @@ export interface SavedQuizSession {
   updatedAt: number;
 }
 
+export type StickerStatKey =
+  | 'chibiShown'
+  | 'speedShown'
+  | 'gratitudeShown'
+  | 'gratitudeAccepted'
+  | 'gratitudeDeclined'
+  | 'happyCatShown'
+  | 'puddingShown'
+  | 'facepalmShown';
+
+export type StickerStats = Partial<Record<StickerStatKey, number>>;
+
 export interface StudyProgress {
   completedLectures: number[];
   answeredCorrectIds: string[];
@@ -252,6 +264,7 @@ export interface StudyProgress {
   lectureTimeSec?: Record<number, number>;
   lectureViews?: Record<number, number>;
   simulatorsUsed?: string[];
+  stickerStats?: StickerStats;
   bestExamScore: number | null;
   examsTaken: number;
   examHistory?: ExamAttemptRecord[];

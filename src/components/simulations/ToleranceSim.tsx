@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import { AlertTriangle, CheckCircle2, Skull, Droplets, Sun, Sprout, Flame } from 'lucide-react';
-import type { StudyLang } from '../../types/ecology';
+import type { StickerStatKey, StudyLang } from '../../types/ecology';
 import {
   computeLiebigLimitingFactor,
   computeToleranceVitality,
@@ -11,15 +11,28 @@ import { StickerVideo } from '../ui/StickerVideo';
 
 interface ToleranceSimProps {
   lang: StudyLang;
+  onStickerEvent?: (key: StickerStatKey, summary: string) => void;
 }
 
-export function ToleranceSim({ lang }: ToleranceSimProps) {
+export function ToleranceSim({ lang, onStickerEvent }: ToleranceSimProps) {
   const [temp, setTemp] = useState<number>(18);
   const [organism, setOrganism] = useState<'eurybiont' | 'stenobiont'>('eurybiont');
   const [barrel, setBarrel] = useState({ water: 80, light: 75, nitrogen: 35, heat: 90 });
 
   const tol = computeToleranceVitality(temp, organism);
   const liebig = computeLiebigLimitingFactor(barrel);
+
+  const wasLethalRef = useRef<boolean>(false);
+  useEffect(() => {
+    const isLethal = tol.vitality === 0;
+    if (isLethal && !wasLethalRef.current) {
+      onStickerEvent?.(
+        'puddingShown',
+        `Словил(а) панический пудинг в симуляции Шелфорда (${temp}°C, ${organism})`,
+      );
+    }
+    wasLethalRef.current = isLethal;
+  }, [tol.vitality, temp, organism, onStickerEvent]);
 
   // Build smooth SVG path for Shelford bell curve (-20C to +50C mapped to x: 40..560)
   const tempToX = (t: number) => 40 + ((t + 20) / 70) * 520;

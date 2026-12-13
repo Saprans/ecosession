@@ -4,8 +4,34 @@ import type {
   QuizQuestion,
   SavedQuizSession,
   SimulationId,
+  StickerStatKey,
+  StickerStats,
   StudyProgress,
 } from '../types/ecology';
+
+const VALID_STICKER_KEYS: readonly StickerStatKey[] = [
+  'chibiShown',
+  'speedShown',
+  'gratitudeShown',
+  'gratitudeAccepted',
+  'gratitudeDeclined',
+  'happyCatShown',
+  'puddingShown',
+  'facepalmShown',
+];
+
+function sanitizeStickerStats(raw: unknown): StickerStats {
+  const out: StickerStats = {};
+  if (!raw || typeof raw !== 'object') return out;
+  const obj = raw as Record<string, unknown>;
+  for (const key of VALID_STICKER_KEYS) {
+    const val = obj[key];
+    if (typeof val === 'number' && Number.isFinite(val) && val > 0) {
+      out[key] = Math.trunc(val);
+    }
+  }
+  return out;
+}
 
 export const STORAGE_KEY = 'ecosessiya_study_progress_v1';
 
@@ -174,6 +200,7 @@ export function sanitizeProgress(raw: unknown): StudyProgress | null {
     lectureTimeSec: sanitizeLectureNumberMap(parsed.lectureTimeSec),
     lectureViews: sanitizeLectureNumberMap(parsed.lectureViews),
     simulatorsUsed: Array.isArray(parsed.simulatorsUsed) ? uniqueStrings(parsed.simulatorsUsed) : [],
+    stickerStats: sanitizeStickerStats(parsed.stickerStats),
     bestExamScore:
       typeof parsed.bestExamScore === 'number' && Number.isFinite(parsed.bestExamScore)
         ? Math.max(0, Math.min(100, Math.trunc(parsed.bestExamScore)))
@@ -346,6 +373,13 @@ export function mergeProgress(base: StudyProgress, incoming: StudyProgress): Stu
   const mergedSims = Array.from(
     new Set([...(base.simulatorsUsed ?? []), ...(incoming.simulatorsUsed ?? [])]),
   );
+  const mergedStickers: StickerStats = { ...(base.stickerStats ?? {}) };
+  for (const key of VALID_STICKER_KEYS) {
+    const bv = base.stickerStats?.[key] ?? 0;
+    const iv = incoming.stickerStats?.[key] ?? 0;
+    const mv = Math.max(bv, iv);
+    if (mv > 0) mergedStickers[key] = mv;
+  }
 
   return {
     ...base,
@@ -358,6 +392,7 @@ export function mergeProgress(base: StudyProgress, incoming: StudyProgress): Stu
     lectureTimeSec: mergedTimeSec,
     lectureViews: mergedViews,
     simulatorsUsed: mergedSims,
+    stickerStats: mergedStickers,
     bestExamScore,
     examsTaken: Math.max(base.examsTaken, incoming.examsTaken),
     examHistory: Array.from(historyMap.values()).slice(0, 10),

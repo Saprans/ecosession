@@ -189,6 +189,11 @@ test('sanitizeProgress, mergeProgress, and card mastery preserve state safely', 
     masteredCardIds: ['fc-1'],
     bestExamScore: 120,
     examsTaken: 2,
+    stickerStats: {
+      chibiShown: 3,
+      speedShown: -2,
+      gratitudeDeclined: 1,
+    },
     activeQuiz: {
       mode: 'exam',
       examSize: 30,
@@ -205,14 +210,21 @@ test('sanitizeProgress, mergeProgress, and card mastery preserve state safely', 
   assert.deepEqual(s1.answeredCorrectIds, ['l1-q1']);
   assert.equal(s1.bestExamScore, 100);
   assert.equal(s1.activeQuiz?.secondsLeft, 950);
+  assert.equal(s1.stickerStats?.chibiShown, 3);
+  assert.equal(s1.stickerStats?.speedShown, undefined);
+  assert.equal(s1.stickerStats?.gratitudeDeclined, 1);
 
   let s2 = toggleCardMastered(DEFAULT_PROGRESS, 'fc-2', true);
   s2 = recordQuestionOutcome(s2, 'l2-q1', true);
+  s2 = { ...s2, stickerStats: { chibiShown: 1, gratitudeAccepted: 2 } };
   const merged = mergeProgress(s1, s2);
   assert.deepEqual(merged.completedLectures, [1, 3]);
   assert.ok(merged.answeredCorrectIds.includes('l2-q1'));
   assert.equal(merged.mistakeIds.includes('l2-q1'), false);
   assert.deepEqual(merged.masteredCardIds?.sort(), ['fc-1', 'fc-2']);
+  assert.equal(merged.stickerStats?.chibiShown, 3);
+  assert.equal(merged.stickerStats?.gratitudeAccepted, 2);
+  assert.equal(merged.stickerStats?.gratitudeDeclined, 1);
 });
 
 test('multi-profile store and UTF-8 sync code roundtrip preserve Cyrillic/Kazakh data', () => {

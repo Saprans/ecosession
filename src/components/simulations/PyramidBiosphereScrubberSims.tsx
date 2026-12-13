@@ -1,12 +1,13 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import { CheckCircle2, AlertTriangle, Wind, Layers, Flame } from 'lucide-react';
-import type { StudyLang } from '../../types/ecology';
+import type { StickerStatKey, StudyLang } from '../../types/ecology';
 import { computeDustCascade } from '../../utils/examEngine';
 import { StickerVideo } from '../ui/StickerVideo';
 
 interface SimProps {
   lang: StudyLang;
+  onStickerEvent?: (key: StickerStatKey, summary: string) => void;
 }
 
 // ============================================================================
@@ -158,9 +159,21 @@ export function PyramidSim({ lang }: SimProps) {
 // ============================================================================
 // 4. Vertical Biosphere Probe + Vernadsky's 4 Substances (Lecture 5)
 // ============================================================================
-export function BiosphereSim({ lang }: SimProps) {
+export function BiosphereSim({ lang, onStickerEvent }: SimProps) {
   // Altitude from -11 km (ocean trench) to +32 km (above ozone UV death)
   const [altitudeKm, setAltitudeKm] = useState<number>(0);
+
+  const wasUvRef = useRef<boolean>(false);
+  useEffect(() => {
+    const isLethalUv = altitudeKm >= 25;
+    if (isLethalUv && !wasUvRef.current) {
+      onStickerEvent?.(
+        'puddingShown',
+        `Словил(а) панический пудинг в зонде биосферы (+${altitudeKm} км УФ)`,
+      );
+    }
+    wasUvRef.current = isLethalUv;
+  }, [altitudeKm, onStickerEvent]);
 
   const getLayerInfo = (alt: number) => {
     if (alt >= 25) {
@@ -403,7 +416,7 @@ const COLLECTOR_STAGES = [
   { id: 'electro', nameRu: 'Электрофильтр', nameKz: 'Электрофильтр', eff: 0.99, dustRu: 'ионизация', dustKz: 'иондау' },
 ] as const;
 
-export function ScrubberSim({ lang }: SimProps) {
+export function ScrubberSim({ lang, onStickerEvent }: SimProps) {
   const [inletConc, setInletConc] = useState<number>(1000);
   const [selectedStages, setSelectedStages] = useState<string[]>(['cyclone', 'venturi']);
   const [kp, setKp] = useState<number>(10);
@@ -418,6 +431,18 @@ export function ScrubberSim({ lang }: SimProps) {
     shrk,
     cBg
   );
+
+  const wasZeroRef = useRef<boolean>(false);
+  useEffect(() => {
+    const isZero = result.shrsLimit === 0;
+    if (isZero && !wasZeroRef.current) {
+      onStickerEvent?.(
+        'facepalmShown',
+        'Словил(а) фейспалм в симуляции ШРШ (город переполнен, ШРШ = 0)',
+      );
+    }
+    wasZeroRef.current = isZero;
+  }, [result.shrsLimit, onStickerEvent]);
 
   const toggleStage = (id: string) => {
     setSelectedStages((prev) =>

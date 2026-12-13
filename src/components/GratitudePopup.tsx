@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Heart, MessageCircle, Sparkles, X } from 'lucide-react';
+import { MessageCircle, Sparkles, X } from 'lucide-react';
 import type { StudyLang } from '../types/ecology';
 import { StickerVideo } from './ui/StickerVideo';
 
@@ -26,9 +26,9 @@ interface GratitudePopupProps {
 
 /**
  * Appears after 15 minutes of active study when the user clicks "Далее / Келесі".
- * Matches the active interface language (KZ or RU), opens WhatsApp +77789804427 with a
- * pre-filled cringey gratitude letter, and shows a hilarious 2.2s angry-cat reaction
- * if the user dares to decline.
+ * Keeps the hilarious WhatsApp template HIDDEN so the student only discovers the
+ * surprise cringey letter once WhatsApp opens! If they decline, flashes angry-cat
+ * with "Ок бауырым" for 2.2s before closing.
  */
 export function GratitudePopup({
   open,
@@ -54,7 +54,6 @@ export function GratitudePopup({
   };
 
   const whatsappUrl = buildZhantasWhatsAppUrl(lang);
-  const previewText = lang === 'ru' ? CRINGE_MESSAGE_RU : CRINGE_MESSAGE_KZ;
 
   return (
     <AnimatePresence>
@@ -85,7 +84,7 @@ export function GratitudePopup({
                   <X className="w-4 h-4" />
                 </button>
 
-                <div className="flex flex-col items-center text-center space-y-2.5 pt-1">
+                <div className="flex flex-col items-center text-center space-y-3 pt-1">
                   <div className="relative">
                     <StickerVideo
                       id="happy-cat"
@@ -99,7 +98,7 @@ export function GratitudePopup({
                     </span>
                   </div>
 
-                  <div className="space-y-1 pt-1">
+                  <div className="space-y-1.5 pt-1">
                     <h2 className="text-lg sm:text-xl font-black text-[#0F241D] leading-tight">
                       {lang === 'ru'
                         ? 'Написать Жантасу благодарственное письмо?'
@@ -107,28 +106,13 @@ export function GratitudePopup({
                     </h2>
                     <p className="text-xs sm:text-[13px] text-[#4A5F57] leading-relaxed">
                       {lang === 'ru'
-                        ? 'Ты уже больше 15 минут готовишься на ЭкоСессии — пора выразить почтение создателю этой легендарной платформы!'
-                        : 'ЭкоСессияда 15 минуттан аса дайындалып отырсың — осы аңыз платформаның авторына ризашылық білдіретін уақыт келді!'}
+                        ? 'Ты уже больше 15 минут готовишься на ЭкоСессии — можешь отправить автору короткую благодарность в один клик 💚'
+                        : 'ЭкоСессияда 15 минуттан аса дайындалып отырсың — платформа авторына бір батырмамен қысқаша алғыс жіберуге болады 💚'}
                     </p>
                   </div>
                 </div>
 
-                {/* Preview of the hilarious WhatsApp template */}
-                <div className="rounded-2xl border border-emerald-200 bg-[#ECFDF5]/70 p-3.5 space-y-1.5">
-                  <div className="flex items-center gap-1.5 text-[10.5px] font-extrabold uppercase tracking-wide text-[#065F46]">
-                    <Heart className="w-3.5 h-3.5 fill-emerald-600 text-emerald-600" />
-                    <span>
-                      {lang === 'ru'
-                        ? 'Готовый текст в WhatsApp:'
-                        : 'WhatsApp-қа дайын хат мәтіні:'}
-                    </span>
-                  </div>
-                  <p className="text-xs text-[#0F241D] leading-relaxed italic">
-                    «{previewText}»
-                  </p>
-                </div>
-
-                <div className="space-y-2">
+                <div className="space-y-2 pt-1">
                   <a
                     href={whatsappUrl}
                     target="_blank"
@@ -139,8 +123,8 @@ export function GratitudePopup({
                     <MessageCircle className="w-4 h-4 shrink-0" />
                     <span>
                       {lang === 'ru'
-                        ? 'Написать Жантасу в WhatsApp 💚'
-                        : 'Жантасқа WhatsApp-қа жазу 💚'}
+                        ? 'Написать в WhatsApp 💚'
+                        : 'WhatsApp-қа жазу 💚'}
                     </span>
                   </a>
 
@@ -166,8 +150,8 @@ export function GratitudePopup({
                   className="w-48 h-36 border-2 border-rose-400/60 shadow-lg"
                   rounded="rounded-2xl"
                 />
-                <p className="text-sm font-black text-[#0F241D]">
-                  {lang === 'ru' ? 'Запомнили... 👀' : 'Есімізде болсын... 👀'}
+                <p className="text-base font-black text-[#0F241D]">
+                  {lang === 'ru' ? 'Ок, бро' : 'Ок бауырым'}
                 </p>
               </motion.div>
             )}

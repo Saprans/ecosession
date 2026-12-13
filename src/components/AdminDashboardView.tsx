@@ -24,6 +24,7 @@ import {
   RotateCcw,
   Shield,
   Smartphone,
+  Sparkles,
   Tablet,
   Trash2,
   Unlock,
@@ -34,6 +35,7 @@ import {
 } from 'lucide-react';
 import { LECTURES } from '../data/lectures';
 import { QUIZ_QUESTIONS } from '../data/questions';
+import type { StickerStats } from '../types/ecology';
 import {
   apiAdminAction,
   apiAdminDashboard,
@@ -48,7 +50,34 @@ import {
   SpotlightCard,
 } from './ui/MotionPrimitives';
 
-type AdminTab = 'live' | 'students' | 'accounts' | 'logs';
+type AdminTab = 'live' | 'students' | 'reactions' | 'accounts' | 'logs';
+
+function readStickerStats(u: AdminUserRow): Required<StickerStats> {
+  const s = u.progressJson?.stickerStats;
+  return {
+    chibiShown: Number(s?.chibiShown) || 0,
+    speedShown: Number(s?.speedShown) || 0,
+    gratitudeShown: Number(s?.gratitudeShown) || 0,
+    gratitudeAccepted: Number(s?.gratitudeAccepted) || 0,
+    gratitudeDeclined: Number(s?.gratitudeDeclined) || 0,
+    happyCatShown: Number(s?.happyCatShown) || 0,
+    puddingShown: Number(s?.puddingShown) || 0,
+    facepalmShown: Number(s?.facepalmShown) || 0,
+  };
+}
+
+function sumStickerStats(s: Required<StickerStats>): number {
+  return (
+    s.chibiShown +
+    s.speedShown +
+    s.gratitudeShown +
+    s.gratitudeAccepted +
+    s.gratitudeDeclined +
+    s.happyCatShown +
+    s.puddingShown +
+    s.facepalmShown
+  );
+}
 
 interface AdminDashboardViewProps {
   currentUserId: string;
@@ -322,6 +351,45 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
   const events = data?.events ?? [];
   const errors = data?.errors ?? [];
 
+  const stickerOverview = (() => {
+    const totals: Required<StickerStats> = {
+      chibiShown: 0,
+      speedShown: 0,
+      gratitudeShown: 0,
+      gratitudeAccepted: 0,
+      gratitudeDeclined: 0,
+      happyCatShown: 0,
+      puddingShown: 0,
+      facepalmShown: 0,
+    };
+    const perUser = users.map((u) => {
+      const stats = readStickerStats(u);
+      totals.chibiShown += stats.chibiShown;
+      totals.speedShown += stats.speedShown;
+      totals.gratitudeShown += stats.gratitudeShown;
+      totals.gratitudeAccepted += stats.gratitudeAccepted;
+      totals.gratitudeDeclined += stats.gratitudeDeclined;
+      totals.happyCatShown += stats.happyCatShown;
+      totals.puddingShown += stats.puddingShown;
+      totals.facepalmShown += stats.facepalmShown;
+      return { user: u, stats, total: sumStickerStats(stats) };
+    });
+    perUser.sort((a, b) => {
+      if (b.total !== a.total) return b.total - a.total;
+      if (a.user.role !== b.user.role) return a.user.role === 'student' ? -1 : 1;
+      return a.user.displayName.localeCompare(b.user.displayName);
+    });
+    const reactionEvents = events.filter(
+      (ev) => ev.eventType === 'sticker_event' || ev.eventType.startsWith('gratitude_'),
+    );
+    return {
+      totals,
+      totalAll: sumStickerStats(totals),
+      perUser,
+      reactionEvents,
+    };
+  })();
+
   return (
     <div className="space-y-5">
       {/* Toast notification */}
@@ -479,6 +547,12 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
               label: 'Успеваемость',
               icon: <BarChart3 className="w-3.5 h-3.5" />,
               badge: users.length,
+            },
+            {
+              id: 'reactions',
+              label: 'Плашки и мемы',
+              icon: <Sparkles className="w-3.5 h-3.5" />,
+              badge: stickerOverview.totalAll || undefined,
             },
             {
               id: 'accounts',
@@ -1146,6 +1220,272 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                   </div>
                 ))
               )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB: STICKERS, POPUPS & GRATITUDE REACTIONS */}
+      {tab === 'reactions' && (
+        <div className="space-y-4">
+          {/* Top KPI Summary Strip */}
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+            <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-3">
+              <div className="text-[11px] font-bold text-emerald-800">WhatsApp 💚</div>
+              <div className="mt-1 text-2xl font-black text-emerald-950">
+                <NumberTicker value={stickerOverview.totals.gratitudeAccepted} />
+              </div>
+              <div className="text-[10px] font-semibold text-emerald-700/80">Нажали написать</div>
+            </div>
+
+            <div className="rounded-2xl border border-rose-200 bg-rose-50/70 p-3">
+              <div className="text-[11px] font-bold text-rose-800">Ок бауырым 😼</div>
+              <div className="mt-1 text-2xl font-black text-rose-950">
+                <NumberTicker value={stickerOverview.totals.gratitudeDeclined} />
+              </div>
+              <div className="text-[10px] font-semibold text-rose-700/80">Отказались от письма</div>
+            </div>
+
+            <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-3">
+              <div className="text-[11px] font-bold text-amber-800">Спид &gt;20с 👀</div>
+              <div className="mt-1 text-2xl font-black text-amber-950">
+                <NumberTicker value={stickerOverview.totals.speedShown} />
+              </div>
+              <div className="text-[10px] font-semibold text-amber-700/80">Зависли на тесте</div>
+            </div>
+
+            <div className="rounded-2xl border border-teal-200 bg-teal-50/70 p-3">
+              <div className="text-[11px] font-bold text-teal-800">Чиби 👋</div>
+              <div className="mt-1 text-2xl font-black text-teal-950">
+                <NumberTicker value={stickerOverview.totals.chibiShown} />
+              </div>
+              <div className="text-[10px] font-semibold text-teal-700/80">Приветствий на экране</div>
+            </div>
+
+            <div className="rounded-2xl border border-orange-200 bg-orange-50/70 p-3">
+              <div className="text-[11px] font-bold text-orange-800">Пудинг 🍮</div>
+              <div className="mt-1 text-2xl font-black text-orange-950">
+                <NumberTicker value={stickerOverview.totals.puddingShown} />
+              </div>
+              <div className="text-[10px] font-semibold text-orange-700/80">60–79% / шок в сим.</div>
+            </div>
+
+            <div className="rounded-2xl border border-indigo-200 bg-indigo-50/70 p-3">
+              <div className="text-[11px] font-bold text-indigo-800">Фейспалм 🤦‍♂️</div>
+              <div className="mt-1 text-2xl font-black text-indigo-950">
+                <NumberTicker value={stickerOverview.totals.facepalmShown} />
+              </div>
+              <div className="text-[10px] font-semibold text-indigo-700/80">&lt;60% / ШРС = 0</div>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-white px-4 py-2.5 text-xs text-slate-600">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+              <span>
+                💌 15-мин плашка показана:{' '}
+                <strong className="text-slate-900">{stickerOverview.totals.gratitudeShown}</strong>
+              </span>
+              <span>
+                😻 Довольный кот (≥80%):{' '}
+                <strong className="text-slate-900">{stickerOverview.totals.happyCatShown}</strong>
+              </span>
+              <span>
+                ✨ Всего реакций:{' '}
+                <strong className="text-slate-900">{stickerOverview.totalAll}</strong>
+              </span>
+            </div>
+            <span className="text-[11px] text-slate-400">
+              Счётчики копятся навсегда у каждого аккаунта
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+            {/* Per-student breakdown */}
+            <div className="lg:col-span-7 space-y-2.5">
+              <h2 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
+                <Sparkles className="w-4 h-4 text-emerald-600" />
+                <span>Кто что поймал и что нажал ({stickerOverview.perUser.length})</span>
+              </h2>
+
+              {stickerOverview.perUser.map(({ user: u, stats, total }) => {
+                const badges: Array<{
+                  key: string;
+                  label: string;
+                  count: number;
+                  activeCls: string;
+                }> = [
+                  {
+                    key: 'chibi',
+                    label: '👋 Чиби',
+                    count: stats.chibiShown,
+                    activeCls: 'border-teal-200 bg-teal-50 text-teal-900',
+                  },
+                  {
+                    key: 'speed',
+                    label: '👀 Спид >20с',
+                    count: stats.speedShown,
+                    activeCls: 'border-amber-200 bg-amber-50 text-amber-900',
+                  },
+                  {
+                    key: 'gratShown',
+                    label: '💌 Плашка 15м',
+                    count: stats.gratitudeShown,
+                    activeCls: 'border-sky-200 bg-sky-50 text-sky-900',
+                  },
+                  {
+                    key: 'gratAcc',
+                    label: '💚 WhatsApp',
+                    count: stats.gratitudeAccepted,
+                    activeCls: 'border-emerald-300 bg-emerald-50 text-emerald-900',
+                  },
+                  {
+                    key: 'gratDec',
+                    label: '😼 Ок бауырым',
+                    count: stats.gratitudeDeclined,
+                    activeCls: 'border-rose-300 bg-rose-50 text-rose-900',
+                  },
+                  {
+                    key: 'happyCat',
+                    label: '😻 Кот ≥80%',
+                    count: stats.happyCatShown,
+                    activeCls: 'border-emerald-200 bg-emerald-50/70 text-emerald-900',
+                  },
+                  {
+                    key: 'pudding',
+                    label: '🍮 Пудинг',
+                    count: stats.puddingShown,
+                    activeCls: 'border-orange-200 bg-orange-50 text-orange-900',
+                  },
+                  {
+                    key: 'facepalm',
+                    label: '🤦‍♂️ Фейспалм',
+                    count: stats.facepalmShown,
+                    activeCls: 'border-indigo-200 bg-indigo-50 text-indigo-900',
+                  },
+                ];
+
+                return (
+                  <SpotlightCard key={u.id} className="p-3.5 sm:p-4 border-slate-200">
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="font-extrabold text-sm text-slate-900">
+                            {u.displayName}
+                          </span>
+                          <span className="text-[11px] font-mono text-slate-400">
+                            @{u.username}
+                          </span>
+                          {u.role === 'admin' && (
+                            <span className="rounded-full bg-amber-100 text-amber-800 px-2 py-0.5 text-[10px] font-extrabold">
+                              ADMIN
+                            </span>
+                          )}
+                          <span className="rounded-full bg-slate-100 text-slate-600 px-2 py-0.5 text-[10px] font-bold">
+                            Всего: {total}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {stats.gratitudeAccepted > 0 && (
+                          <span className="rounded-full border border-emerald-300 bg-emerald-100 text-emerald-900 px-2.5 py-0.5 text-[11px] font-extrabold">
+                            💚 Написал(а) в WhatsApp ({stats.gratitudeAccepted})
+                          </span>
+                        )}
+                        {stats.gratitudeDeclined > 0 && (
+                          <span className="rounded-full border border-rose-300 bg-rose-100 text-rose-900 px-2.5 py-0.5 text-[11px] font-extrabold">
+                            😼 Ок бауырым ({stats.gratitudeDeclined})
+                          </span>
+                        )}
+                        {stats.gratitudeAccepted === 0 &&
+                          stats.gratitudeDeclined === 0 &&
+                          stats.gratitudeShown > 0 && (
+                            <span className="rounded-full border border-amber-300 bg-amber-50 text-amber-900 px-2.5 py-0.5 text-[11px] font-bold">
+                              💌 Видел(а) плашку ({stats.gratitudeShown})
+                            </span>
+                          )}
+                        {stats.gratitudeAccepted === 0 &&
+                          stats.gratitudeDeclined === 0 &&
+                          stats.gratitudeShown === 0 && (
+                            <span className="rounded-full bg-slate-100 text-slate-500 px-2.5 py-0.5 text-[11px] font-semibold">
+                              ⏳ 15-мин плашка ещё не вышла
+                            </span>
+                          )}
+                      </div>
+                    </div>
+
+                    <div className="mt-3 grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                      {badges.map((b) => (
+                        <div
+                          key={b.key}
+                          className={`flex items-center justify-between rounded-xl border px-2.5 py-1.5 text-[11px] ${
+                            b.count > 0
+                              ? `${b.activeCls} font-bold`
+                              : 'border-slate-100 bg-slate-50/70 text-slate-400 font-medium'
+                          }`}
+                        >
+                          <span className="truncate">{b.label}</span>
+                          <span className="ml-1.5 font-mono font-extrabold tabular-nums">
+                            {b.count}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </SpotlightCard>
+                );
+              })}
+            </div>
+
+            {/* Live Reactions & Clicks Feed */}
+            <div className="lg:col-span-5 space-y-2.5">
+              <h2 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
+                <Activity className="w-4 h-4 text-emerald-600" />
+                <span>Лента плашек и нажатий ({stickerOverview.reactionEvents.length})</span>
+              </h2>
+
+              <div className="rounded-2xl border border-slate-200 bg-white divide-y divide-slate-100 max-h-[680px] overflow-y-auto">
+                {stickerOverview.reactionEvents.length === 0 ? (
+                  <div className="p-6 text-center text-xs text-slate-500 space-y-1.5">
+                    <p className="font-bold text-slate-700">Пока нет свежих событий</p>
+                    <p>
+                      Как только кому-то выпадет Чиби, Спид, Пудинг, Фейспалм или кто-то нажмёт
+                      кнопку на 15-минутной плашке благодарности — всё сразу появится здесь.
+                    </p>
+                  </div>
+                ) : (
+                  stickerOverview.reactionEvents.map((ev) => {
+                    const pill =
+                      ev.eventType === 'gratitude_click'
+                        ? { text: 'WHATSAPP 💚', cls: 'bg-emerald-100 text-emerald-800' }
+                        : ev.eventType === 'gratitude_decline'
+                          ? { text: 'ОТКАЗ 😼', cls: 'bg-rose-100 text-rose-800' }
+                          : ev.eventType === 'gratitude_shown'
+                            ? { text: '15 МИН 💌', cls: 'bg-amber-100 text-amber-800' }
+                            : { text: 'СТИКЕР ✨', cls: 'bg-sky-100 text-sky-800' };
+
+                    return (
+                      <div key={ev.id} className="px-3.5 py-2.5 flex items-start justify-between gap-2">
+                        <div className="min-w-0 space-y-0.5">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span
+                              className={`rounded-md px-1.5 py-0.5 text-[10px] font-extrabold ${pill.cls}`}
+                            >
+                              {pill.text}
+                            </span>
+                            <span className="text-xs font-extrabold text-slate-900">
+                              {ev.displayName || ev.username || 'Гость'}
+                            </span>
+                          </div>
+                          <div className="text-xs text-slate-700 leading-snug">{ev.summary}</div>
+                        </div>
+                        <span className="text-[10px] font-semibold text-slate-400 shrink-0 pt-0.5">
+                          {formatRelativeTime(ev.createdAt)}
+                        </span>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
             </div>
           </div>
         </div>

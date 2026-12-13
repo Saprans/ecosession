@@ -23,6 +23,7 @@ import type {
   ExamAttemptRecord,
   SavedQuizSession,
   SimulationId,
+  StickerStatKey,
   StudyLang,
   StudyProgress,
 } from '../types/ecology';
@@ -602,6 +603,29 @@ export const StudyWorkspace: React.FC<StudyWorkspaceProps> = ({
   // Local 15-minute active study tracker for the WhatsApp gratitude popup (0 server calls!)
   const gratitudeReadyRef = useRef<boolean>(false);
   const gratitudeShownThisTabRef = useRef<boolean>(false);
+  const gratitudeIsPreviewRef = useRef<boolean>(false);
+
+  const recordStickerEvent = useCallback(
+    (
+      key: StickerStatKey,
+      summary: string,
+      eventType: string = 'sticker_event',
+      immediateSync = false,
+    ) => {
+      queueEvent(eventType, summary, { stickerKey: key });
+      updateProgress(
+        (prev) => ({
+          ...prev,
+          stickerStats: {
+            ...(prev.stickerStats ?? {}),
+            [key]: ((prev.stickerStats ?? {})[key] ?? 0) + 1,
+          },
+        }),
+        immediateSync ? 2000 : 12000,
+      );
+    },
+    [queueEvent, updateProgress],
+  );
 
   useEffect(() => {
     const activeKey = `ecosess_active_sec_${user.id}`;
@@ -658,23 +682,42 @@ export const StudyWorkspace: React.FC<StudyWorkspaceProps> = ({
     if (gratitudeReadyRef.current && !gratitudeShownThisTabRef.current) {
       gratitudeShownThisTabRef.current = true;
       gratitudeReadyRef.current = false;
+      gratitudeIsPreviewRef.current = false;
       setGratitudeOpen(true);
+      recordStickerEvent(
+        'gratitudeShown',
+        'Появилась 15-минутная плашка благодарности Жантасу',
+        'gratitude_shown',
+        false,
+      );
     }
-  }, []);
+  }, [recordStickerEvent]);
 
   const handleGratitudeAccept = () => {
     setGratitudeOpen(false);
+    if (gratitudeIsPreviewRef.current) {
+      gratitudeIsPreviewRef.current = false;
+      return;
+    }
     try {
       window.localStorage.setItem(`ecosess_gratitude_status_${user.id}`, 'sent');
     } catch {
       // ignore
     }
-    queueEvent('gratitude_click', `Нажал(а) «Написать Жантасу в WhatsApp» (${lang.toUpperCase()})`);
-    scheduleSync(2500);
+    recordStickerEvent(
+      'gratitudeAccepted',
+      `Нажал(а) «Написать Жантасу в WhatsApp 💚» (${lang.toUpperCase()})`,
+      'gratitude_click',
+      true,
+    );
   };
 
   const handleGratitudeDismiss = () => {
     setGratitudeOpen(false);
+    if (gratitudeIsPreviewRef.current) {
+      gratitudeIsPreviewRef.current = false;
+      return;
+    }
     try {
       window.localStorage.setItem(
         `ecosess_gratitude_status_${user.id}`,
@@ -683,6 +726,12 @@ export const StudyWorkspace: React.FC<StudyWorkspaceProps> = ({
     } catch {
       // ignore
     }
+    recordStickerEvent(
+      'gratitudeDeclined',
+      'Отказался(ась) от благодарности → словил(а) кота «Ок бауырым» 😼',
+      'gratitude_decline',
+      true,
+    );
   };
 
   const desktopTabItems: Array<{ id: ViewSection; label: string; icon: React.ReactNode }> = [
@@ -1139,6 +1188,7 @@ export const StudyWorkspace: React.FC<StudyWorkspaceProps> = ({
                   }));
                 }}
                 onStartLectureQuiz={handleStartLectureQuiz}
+                onStickerEvent={(k, s) => recordStickerEvent(k, s)}
               />
             </Suspense>
           )}
@@ -1173,6 +1223,7 @@ export const StudyWorkspace: React.FC<StudyWorkspaceProps> = ({
                 onOpenLecture={handleOpenLecture}
                 onToggleLectureCompleted={handleToggleLectureCompleted}
                 onNextAction={handleUserNextAction}
+                onStickerEvent={(k, s) => recordStickerEvent(k, s)}
               />
             </Suspense>
           )}
@@ -1181,7 +1232,10 @@ export const StudyWorkspace: React.FC<StudyWorkspaceProps> = ({
             <Suspense fallback={<TabFallback />}>
               <AdminDashboardView
                 currentUserId={user.id}
-                onPreviewGratitude={() => setGratitudeOpen(true)}
+                onPreviewGratitude={() => {
+                  gratitudeIsPreviewRef.current = true;
+                  setGratitudeOpen(true);
+                }}
               />
             </Suspense>
           )}
@@ -1250,7 +1304,19 @@ export const StudyWorkspace: React.FC<StudyWorkspaceProps> = ({
         </div>
       </nav>
 
-      <ChibiGreeter userId={user.id} displayName={user.displayName} lang={lang} />
+      <ChibiGreeter
+        userId={user.id}
+        displayName={user.displayName}
+        lang={lang}
+        onShown={(isFirst) =>
+          recordStickerEvent(
+            'chibiShown',
+            isFirst
+              ? 'Увидел(а) приветствие Чиби (1-й вход 100%)'
+              : 'Выпало случайное приветствие Чиби (25% шанс)',
+          )
+        }
+      />
 
       <GratitudePopup
         open={gratitudeOpen}
