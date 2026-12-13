@@ -22,6 +22,8 @@ const SIM_TABS: {
   labelKz: string;
   subRu: string;
   subKz: string;
+  goalRu: string;
+  goalKz: string;
 }[] = [
   {
     id: 'tolerance',
@@ -30,6 +32,8 @@ const SIM_TABS: {
     labelKz: 'Шелфорд және Либих',
     subRu: 'Лекция 2',
     subKz: '2-дәріс',
+    goalRu: 'Увидеть, почему губителен не только холод, но и избыток тепла — и почему урожай всегда держит «самая короткая доска».',
+    goalKz: 'Ағзаны суық қана емес, шамадан тыс ыстық та жоятынын, ал өнімділікті әрқашан «ең қысқа тақтайша» шектейтінін көзбен көру.',
   },
   {
     id: 'population',
@@ -38,6 +42,8 @@ const SIM_TABS: {
     labelKz: 'Популяция және байланыс',
     subRu: 'Лекция 3',
     subKz: '3-дәріс',
+    goalRu: 'Сравнить бесконечный рост Лотки (J) с реальной природой (S-кривая упирается в ёмкость K) и запомнить знаки (+/–/0) всех 6 связей.',
+    goalKz: 'Лотканың шексіз өсуі (J) мен нақты табиғаттағы шектеулі өсудің (S-қисық K шегіне тіреледі) айырмасын және 6 байланыс белгісін (+/–/0) түсіну.',
   },
   {
     id: 'pyramid',
@@ -46,6 +52,8 @@ const SIM_TABS: {
     labelKz: '10% пирамидасы',
     subRu: 'Лекция 4',
     subKz: '4-дәріс',
+    goalRu: 'Понять правило Линдемана: почему 1000 кг травы дают лишь 100 кг зайцев и 10 кг лис (90% энергии теряется на каждом шаге).',
+    goalKz: 'Линдеман ережесін меңгеру: 1000 кг өсімдіктен неге тек 100 кг қоян және 10 кг түлкі ғана өсетінін (әр сатыда 90% энергия жоғалады) көру.',
   },
   {
     id: 'biosphere',
@@ -54,6 +62,8 @@ const SIM_TABS: {
     labelKz: 'Биосфера зонды',
     subRu: 'Лекция 5',
     subKz: '5-дәріс',
+    goalRu: 'Пройти по всем границам жизни: от −11 км на дне океана до +22 км озонового слоя и запомнить 4 вещества Вернадского.',
+    goalKz: 'Тіршілік шекараларын −11 км мұхит түбінен +22 км озон қабатына дейін зондпен шарлап, Вернадскийдің 4 затын бекіту.',
   },
   {
     id: 'scrubber',
@@ -62,6 +72,8 @@ const SIM_TABS: {
     labelKz: 'Шаңұстаушы және ШРШ',
     subRu: 'Лекция 9',
     subKz: '9-дәріс',
+    goalRu: 'Собрать каскад фильтров (Циклон + Вентури → 99,25%) и проверить, когда заводу запретят новые выбросы (ШРШ = 0).',
+    goalKz: 'Сүзгілер каскадын жинап (Циклон + Вентури → 99,25%), қала ауасы толғанда зауытқа неге рұқсат нөлге түсетінін (ШРШ = 0) тексеру.',
   },
 ];
 
@@ -92,8 +104,8 @@ export function SimulationsHub({
           className="self-start md:self-auto rounded-lg border border-[#0B7A53] bg-white px-4 py-2 text-xs font-semibold text-[#0B7A53] hover:bg-[#0B7A53] hover:text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
         >
           {lang === 'ru'
-            ? `Закрепить тестом (${currentTab.subRu})`
-            : `Тестпен бекіту (${currentTab.subKz})`}
+            ? `Мини-тест: 7 вопр. (${currentTab.subRu})`
+            : `Шағын тест: 7 сұрақ (${currentTab.subKz})`}
         </button>
       </div>
 
@@ -125,6 +137,14 @@ export function SimulationsHub({
             </button>
           );
         })}
+      </div>
+
+      {/* Plain-language Goal Strip */}
+      <div className="rounded-xl border border-[#0B7A53]/20 bg-[#ECFDF5]/60 px-4 py-2.5 text-xs sm:text-[13px] text-[#0F241D] leading-relaxed">
+        <strong className="text-[#065F46]">
+          {lang === 'ru' ? 'Цель опыта: ' : 'Тәжірибенің мақсаты: '}
+        </strong>
+        {lang === 'ru' ? currentTab.goalRu : currentTab.goalKz}
       </div>
 
       <AnimatePresence mode="wait">

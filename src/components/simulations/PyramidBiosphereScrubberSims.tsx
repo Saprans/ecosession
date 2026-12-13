@@ -76,7 +76,7 @@ export function PyramidSim({ lang }: SimProps) {
 
           {/* Decomposers Return Loop */}
           <div className="mt-2 w-full sm:w-[92%] rounded-lg border border-dashed border-[#94A3B8] bg-[#F7F9F8] px-4 py-2.5 text-center text-xs text-[#355246]">
-            <strong>{lang === 'ru' ? 'Редуценты (грибы и микробы):' : 'Редуценттер (грибтер, микробтар):'}</strong>{' '}
+            <strong>{lang === 'ru' ? 'Редуценты (грибы и микробы):' : 'Редуценттер (саңырауқұлақтар мен микробтар):'}</strong>{' '}
             {lang === 'ru'
               ? 'возвращают мёртвую органику всех 3 ступеней обратно в минералы для растений'
               : 'өлі органиканы ыдыратып, өсімдіктерге минерал ретінде қайтарады'}
@@ -84,8 +84,29 @@ export function PyramidSim({ lang }: SimProps) {
         </div>
       </div>
 
-      <div className="lg:col-span-5 rounded-xl border border-[#DCE5E0] bg-white p-5 sm:p-6 flex flex-col justify-between gap-5">
+      <div className="lg:col-span-5 rounded-xl border border-[#DCE5E0] bg-white p-5 sm:p-6 flex flex-col justify-between gap-4">
         <div className="space-y-4">
+          <div className="flex flex-wrap gap-1.5">
+            {[
+              { mass: 500, ru: '500 кг (луг)', kz: '500 кг (шағын)' },
+              { mass: 1000, ru: '1000 кг (лекция)', kz: '1000 кг (дәріс)' },
+              { mass: 5000, ru: '5000 кг (степь)', kz: '5000 кг (жайылым)' },
+            ].map((p) => (
+              <button
+                key={p.mass}
+                type="button"
+                onClick={() => setPlantMass(p.mass)}
+                className={`rounded-lg border px-2.5 py-1 text-[11px] font-bold transition-colors cursor-pointer ${
+                  plantMass === p.mass
+                    ? 'border-[#0B7A53] bg-[#ECFDF5] text-[#065F46]'
+                    : 'border-[#DCE5E0] bg-[#F7F9F8] text-[#355246] hover:bg-white'
+                }`}
+              >
+                {lang === 'ru' ? p.ru : p.kz}
+              </button>
+            ))}
+          </div>
+
           <div>
             <div className="flex justify-between text-sm font-semibold text-[#0F241D] mb-2">
               <label htmlFor="biomass-slider">
@@ -269,8 +290,36 @@ export function BiosphereSim({ lang }: SimProps) {
         </div>
       </div>
 
-      <div className="lg:col-span-5 rounded-xl border border-[#DCE5E0] bg-white p-5 sm:p-6 flex flex-col justify-between gap-5">
+      <div className="lg:col-span-5 rounded-xl border border-[#DCE5E0] bg-white p-5 sm:p-6 flex flex-col justify-between gap-4">
         <div className="space-y-4">
+          <div className="space-y-1.5">
+            <div className="text-[11px] font-bold uppercase tracking-wide text-[#4A5F57]">
+              {lang === 'ru' ? 'Быстрый прыжок зонда' : 'Зондты 1 батырмамен жіберу'}
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {[
+                { alt: 28, ru: '+28 км УФ', kz: '+28 км УФ' },
+                { alt: 20, ru: '+20 км Озон', kz: '+20 км Озон' },
+                { alt: 0, ru: '0 км Почва', kz: '0 км Топырақ' },
+                { alt: -3, ru: '−3 км Суша', kz: '−3 км Литосфера' },
+                { alt: -11, ru: '−11 км Океан', kz: '−11 км Мұхит' },
+              ].map((p) => (
+                <button
+                  key={p.alt}
+                  type="button"
+                  onClick={() => setAltitudeKm(p.alt)}
+                  className={`rounded-lg border px-2.5 py-1 text-[11px] font-bold transition-colors cursor-pointer ${
+                    altitudeKm === p.alt
+                      ? 'border-[#0B7A53] bg-[#ECFDF5] text-[#065F46]'
+                      : 'border-[#DCE5E0] bg-[#F7F9F8] text-[#355246] hover:bg-white'
+                  }`}
+                >
+                  {lang === 'ru' ? p.ru : p.kz}
+                </button>
+              ))}
+            </div>
+          </div>
+
           <div>
             <div className="flex justify-between text-sm font-semibold text-[#0F241D] mb-2">
               <label htmlFor="alt-slider">
@@ -291,7 +340,7 @@ export function BiosphereSim({ lang }: SimProps) {
               className="w-full h-2 rounded-lg cursor-pointer"
             />
             <div className="flex justify-between text-[11px] font-mono text-[#64748B] mt-1">
-              <span>−11 км (океан)</span>
+              <span>{lang === 'ru' ? '−11 км (океан)' : '−11 км (мұхит)'}</span>
               <span>0 км</span>
               <span>+32 км (УФ)</span>
             </div>
@@ -337,10 +386,10 @@ export function BiosphereSim({ lang }: SimProps) {
 // 5. Industrial Dust Collector Cascade & SHRS Calculator (Lecture 9)
 // ============================================================================
 const COLLECTOR_STAGES = [
-  { id: 'cyclone', nameRu: 'Циклон (сухой)', nameKz: 'Циклон (құрғақ)', eff: 0.75, dust: '10–30 мкм' },
-  { id: 'radial', nameRu: 'Радиальный', nameKz: 'Радиалды', eff: 0.8, dust: '0,25–0,3 мкм' },
-  { id: 'venturi', nameRu: 'Скруббер Вентури', nameKz: 'Вентури скруббері', eff: 0.97, dust: '1–2 мкм' },
-  { id: 'electro', nameRu: 'Электрофильтр', nameKz: 'Электрофильтр', eff: 0.99, dust: 'ударная ионизация' },
+  { id: 'cyclone', nameRu: 'Циклон (сухой)', nameKz: 'Циклон (құрғақ)', eff: 0.75, dustRu: '10–30 мкм', dustKz: '10–30 мкм' },
+  { id: 'radial', nameRu: 'Радиальный', nameKz: 'Радиалды', eff: 0.8, dustRu: '0,25–0,3 мкм', dustKz: '0,25–0,3 мкм' },
+  { id: 'venturi', nameRu: 'Скруббер Вентури', nameKz: 'Вентури скруббері', eff: 0.97, dustRu: '1–2 мкм', dustKz: '1–2 мкм' },
+  { id: 'electro', nameRu: 'Электрофильтр', nameKz: 'Электрофильтр', eff: 0.99, dustRu: 'ионизация', dustKz: 'иондау' },
 ] as const;
 
 export function ScrubberSim({ lang }: SimProps) {
@@ -438,7 +487,7 @@ export function ScrubberSim({ lang }: SimProps) {
                     {lang === 'ru' ? stage.nameRu : stage.nameKz}
                   </div>
                   <div className="mt-1 font-mono text-[11px] tabular-nums">
-                    {(stage.eff * 100).toFixed(0)}% · {stage.dust}
+                    {(stage.eff * 100).toFixed(0)}% · {lang === 'ru' ? stage.dustRu : stage.dustKz}
                   </div>
                 </button>
               );
@@ -455,7 +504,7 @@ export function ScrubberSim({ lang }: SimProps) {
             </div>
           </div>
           <div className="rounded-lg bg-[#F7F9F8] p-3 border border-[#DCE5E0] min-w-0">
-            <div className="text-[11px] text-[#4A5F57] truncate">{lang === 'ru' ? 'Проскок K = Cк/Cш' : 'Өтіп кету K'}</div>
+            <div className="text-[11px] text-[#4A5F57] truncate">{lang === 'ru' ? 'Кратность K = Cк/Cш' : 'Тазарту еселігі K'}</div>
             <div className="font-mono text-lg sm:text-xl font-bold text-[#0F241D] tabular-nums">
               {result.penetrationFactorK}×
             </div>
@@ -472,6 +521,49 @@ export function ScrubberSim({ lang }: SimProps) {
       {/* Parameter Sliders */}
       <div className="lg:col-span-5 rounded-xl border border-[#DCE5E0] bg-white p-5 sm:p-6 flex flex-col justify-between gap-4">
         <div className="space-y-4">
+          {/* 1-click Scrubber Presets */}
+          <div className="space-y-1.5">
+            <div className="text-[11px] font-bold uppercase tracking-wide text-[#4A5F57]">
+              {lang === 'ru' ? 'Готовые примеры' : 'Дайын мысалдар'}
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedStages(['cyclone']);
+                  setInletConc(1000);
+                  setShrk(0.5);
+                  setCBg(0.1);
+                }}
+                className="rounded-lg border border-[#DCE5E0] bg-[#F7F9F8] hover:border-[#0B7A53] hover:bg-[#ECFDF5] px-2.5 py-1 text-[11px] font-bold text-[#355246] cursor-pointer"
+              >
+                {lang === 'ru' ? 'Только циклон (75%)' : 'Тек циклон (75%)'}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedStages(['cyclone', 'venturi']);
+                  setInletConc(1000);
+                  setShrk(0.5);
+                  setCBg(0.1);
+                }}
+                className="rounded-lg border border-[#DCE5E0] bg-[#F7F9F8] hover:border-[#0B7A53] hover:bg-[#ECFDF5] px-2.5 py-1 text-[11px] font-bold text-[#355246] cursor-pointer"
+              >
+                {lang === 'ru' ? 'Каскад 99,25%' : 'Каскад 99,25%'}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setShrk(0.5);
+                  setCBg(0.5);
+                }}
+                className="rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 px-2.5 py-1 text-[11px] font-bold text-rose-700 cursor-pointer"
+              >
+                {lang === 'ru' ? 'Город переполнен (ШРШ = 0!)' : 'Ауа толған (ШРШ = 0!)'}
+              </button>
+            </div>
+          </div>
+
           <div>
             <div className="flex justify-between text-sm font-semibold text-[#0F241D] mb-1.5">
               <label htmlFor="cin-slider">{lang === 'ru' ? 'Входная пыль Cк' : 'Кірердегі шаң Cк'}</label>

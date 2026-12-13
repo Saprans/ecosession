@@ -170,8 +170,9 @@ export const StudyWorkspace: React.FC<StudyWorkspaceProps> = ({
   const [quizInitialMode, setQuizInitialMode] = useState<QuizMode>(
     initialMerged.activeQuiz?.mode ?? 'practice',
   );
-  const [quizInitialFilter, setQuizInitialFilter] = useState<number | 'all'>(
-    initialMerged.activeQuiz?.lectureFilter ?? 'all',
+  const [quizInitialFilter, setQuizInitialFilter] = useState<number | 'all'>(() =>
+    initialMerged.activeQuiz?.lectureFilter ??
+    resolveInitialLectureId(initialMerged, LECTURES.length),
   );
   const [quizSessionNonce, setQuizSessionNonce] = useState<number>(0);
   const [errorModalOpen, setErrorModalOpen] = useState<boolean>(false);
@@ -392,16 +393,20 @@ export const StudyWorkspace: React.FC<StudyWorkspaceProps> = ({
   }, [flushSync]);
 
   const updateProgress = useCallback(
-    (updater: (prev: StudyProgress) => StudyProgress, syncDelayMs = 8000) => {
+    (updater: (prev: StudyProgress) => StudyProgress, syncDelayMs = 8000, localOnly = false) => {
       lastInteractionRef.current = Date.now();
       setProgress((prev) => {
         const next = updater(prev);
         progressRef.current = next;
-        progressDirtyRef.current = true;
+        if (!localOnly) {
+          progressDirtyRef.current = true;
+        }
         saveUserCache(user.id, next);
         return next;
       });
-      scheduleSync(syncDelayMs);
+      if (!localOnly) {
+        scheduleSync(syncDelayMs);
+      }
     },
     [user.id, scheduleSync],
   );
@@ -441,7 +446,7 @@ export const StudyWorkspace: React.FC<StudyWorkspaceProps> = ({
               ? Array.from(new Set([...(prev.simulatorsUsed ?? []), simId ?? activeSim]))
               : prev.simulatorsUsed,
         }),
-        4000,
+        12000,
       );
       if (nextSection === 'logic') {
         queueEvent('methodology_tab', 'Открыл(а) раздел Методология');
@@ -468,7 +473,7 @@ export const StudyWorkspace: React.FC<StudyWorkspaceProps> = ({
           [lectureId]: ((prev.lectureViews ?? {})[lectureId] ?? 0) + 1,
         },
       }),
-      4500,
+      12000,
     );
   };
 
@@ -496,8 +501,8 @@ export const StudyWorkspace: React.FC<StudyWorkspaceProps> = ({
     updateProgress((prev) => toggleCardMastered(prev, cardId, mastered), 4500);
   };
 
-  const handleUpdateActiveQuiz = (sessionData: SavedQuizSession | null) => {
-    updateProgress((prev) => ({ ...prev, activeQuiz: sessionData }), 5500);
+  const handleUpdateActiveQuiz = (sessionData: SavedQuizSession | null, syncToCloud = true) => {
+    updateProgress((prev) => ({ ...prev, activeQuiz: sessionData }), 9000, !syncToCloud);
   };
 
   const handleFinishMockExam = (record: ExamAttemptRecord) => {
@@ -542,7 +547,7 @@ export const StudyWorkspace: React.FC<StudyWorkspaceProps> = ({
           [lectureId]: ((prev.lectureViews ?? {})[lectureId] ?? 0) + 1,
         },
       }),
-      4000,
+      12000,
     );
     scrollToTop();
   };
@@ -631,7 +636,7 @@ export const StudyWorkspace: React.FC<StudyWorkspaceProps> = ({
     <div className="min-h-screen flex flex-col bg-[#F6F8F7] text-[#0F241D]">
       {/* Slim Single-Row Sticky Header (Uncluttered on Mobile!) */}
       <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-[#DCE5E0]/90">
-        <div className="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 h-14 md:h-16 flex items-center justify-between gap-2 sm:gap-4">
+        <div className="max-w-[1480px] mx-auto px-3.5 sm:px-6 lg:px-8 h-14 md:h-16 flex items-center justify-between gap-2 sm:gap-4">
           <button
             type="button"
             onClick={() => navigateSection('lectures')}
@@ -747,10 +752,16 @@ export const StudyWorkspace: React.FC<StudyWorkspaceProps> = ({
                       {syncState === 'offline' && <WifiOff className="w-3.5 h-3.5" />}
                       <span>
                         {syncState === 'saved'
-                          ? 'Сақталды'
+                          ? lang === 'ru'
+                            ? 'Сохранено'
+                            : 'Сақталды'
                           : syncState === 'syncing'
-                            ? 'Сақталуда'
-                            : 'Офлайн'}
+                            ? lang === 'ru'
+                              ? 'Сохраняем'
+                              : 'Сақталуда'
+                            : lang === 'ru'
+                              ? 'Офлайн'
+                              : 'Офлайн'}
                       </span>
                     </span>
                     <button
@@ -865,7 +876,7 @@ export const StudyWorkspace: React.FC<StudyWorkspaceProps> = ({
                     className="flex items-center justify-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50 text-amber-800 py-2.5 text-xs font-bold cursor-pointer"
                   >
                     <Bug className="w-3.5 h-3.5" />
-                    <span>Қате / SOS</span>
+                    <span>{lang === 'ru' ? 'Ошибка / SOS' : 'Қате / SOS'}</span>
                   </button>
 
                   <button
@@ -885,7 +896,7 @@ export const StudyWorkspace: React.FC<StudyWorkspaceProps> = ({
 
       {/* Desktop-Only Slim Utility Strip (Hidden on phones to keep top uncluttered!) */}
       <div className="hidden md:block border-b border-[#DCE5E0] bg-white/85">
-        <div className="max-w-7xl mx-auto px-6 lg:px-8 py-2 flex items-center justify-between gap-2">
+        <div className="max-w-[1480px] mx-auto px-6 lg:px-8 py-2 flex items-center justify-between gap-2">
           <div className="flex items-center gap-x-2.5 text-xs text-[#4A5F57] tabular-nums">
             <span className="inline-flex items-center gap-1.5 font-bold text-[#0F241D]">
               <span className="h-2 w-2 rounded-full bg-emerald-500" />
@@ -937,10 +948,16 @@ export const StudyWorkspace: React.FC<StudyWorkspaceProps> = ({
               {syncState === 'offline' && <WifiOff className="w-3.5 h-3.5" />}
               <span>
                 {syncState === 'saved'
-                  ? 'Сақталды'
+                  ? lang === 'ru'
+                    ? 'Сохранено'
+                    : 'Сақталды'
                   : syncState === 'syncing'
-                    ? 'Сақталуда...'
-                    : 'Офлайн'}
+                    ? lang === 'ru'
+                      ? 'Сохраняем...'
+                      : 'Сақталуда...'
+                    : lang === 'ru'
+                      ? 'Офлайн'
+                      : 'Офлайн'}
               </span>
             </span>
 
@@ -948,10 +965,10 @@ export const StudyWorkspace: React.FC<StudyWorkspaceProps> = ({
               type="button"
               onClick={() => setErrorModalOpen(true)}
               className="inline-flex items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 hover:bg-amber-100 px-2.5 py-1 text-[11px] font-bold text-amber-800 transition-colors cursor-pointer"
-              title="Қате болса — Жантасқа код жіберу"
+              title={lang === 'ru' ? 'Нашли ошибку? Отправить код Жантасу' : 'Қате болса — Жантасқа код жіберу'}
             >
               <Bug className="w-3.5 h-3.5" />
-              <span>Қате / SOS</span>
+              <span>{lang === 'ru' ? 'Ошибка / SOS' : 'Қате / SOS'}</span>
             </button>
 
             <div
@@ -983,14 +1000,14 @@ export const StudyWorkspace: React.FC<StudyWorkspaceProps> = ({
               title="Выйти из аккаунта"
             >
               <LogOut className="w-3.5 h-3.5" />
-              <span>Шығу</span>
+              <span>{lang === 'ru' ? 'Выйти' : 'Шығу'}</span>
             </button>
           </div>
         </div>
       </div>
 
       {/* Main Study Workspace */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-3.5 sm:py-6">
+      <main className="flex-1 max-w-[1480px] w-full mx-auto px-3 sm:px-6 lg:px-8 py-3.5 sm:py-6">
         <motion.div
           key={section}
           initial={{ opacity: 0, y: 6 }}
@@ -1054,12 +1071,14 @@ export const StudyWorkspace: React.FC<StudyWorkspaceProps> = ({
                 showRuHelper={showRuHelper}
                 initialMode={quizInitialMode}
                 initialLectureFilter={quizInitialFilter}
+                currentLectureId={selectedLectureId}
                 sessionNonce={quizSessionNonce}
                 progress={progress}
                 onRecordAnswer={handleRecordAnswer}
                 onFinishMockExam={handleFinishMockExam}
                 onUpdateActiveQuiz={handleUpdateActiveQuiz}
                 onOpenLecture={handleOpenLecture}
+                onToggleLectureCompleted={handleToggleLectureCompleted}
               />
             </Suspense>
           )}
@@ -1074,7 +1093,7 @@ export const StudyWorkspace: React.FC<StudyWorkspaceProps> = ({
 
       {/* Footer */}
       <footer className="border-t border-[#DCE5E0] bg-white mt-8 pb-24 md:pb-6">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs text-[#4A5F57]">
+        <div className="max-w-[1480px] mx-auto px-4 sm:px-6 lg:px-8 py-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs text-[#4A5F57]">
           <div className="space-y-1">
             <p className="font-extrabold text-[#0F241D]">
               made by Tursyn Zhantas · ЭкоСессия · Экология және тұрақты даму
@@ -1092,7 +1111,7 @@ export const StudyWorkspace: React.FC<StudyWorkspaceProps> = ({
             className="inline-flex items-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50 hover:bg-amber-100 px-3 py-2 text-xs font-bold text-amber-900 cursor-pointer shrink-0"
           >
             <Bug className="w-3.5 h-3.5" />
-            <span>Қате шықты ма? Код жіберу</span>
+            <span>{lang === 'ru' ? 'Нашли ошибку? Отправить код' : 'Қате шықты ма? Код жіберу'}</span>
           </button>
         </div>
       </footer>

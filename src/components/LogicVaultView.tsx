@@ -21,9 +21,52 @@ import {
   FORMULA_CHEATSHEET,
   METHODOLOGY_STEPS,
   ROOT_MORPHEMES,
-  SCIENTIST_TIMELINE,
 } from '../data/logicVault';
 import type { AppSection, SimulationId, StudyLang } from '../types/ecology';
+
+interface FormulaSymbolHint {
+  symbol: string;
+  kz: string;
+  ru: string;
+}
+
+const FORMULA_SYMBOL_LEGEND: Record<string, FormulaSymbolHint[]> = {
+  'f-shrs': [
+    { symbol: 'ШРШ', kz: 'Зауытқа рұқсат етілген шығарынды (г/с)', ru: 'Допустимый выброс из трубы (г/с)' },
+    { symbol: 'ШРК', kz: 'Ауадағы қауіпсіз концентрация шегі', ru: 'Безопасный предел в воздухе (ПДК)' },
+    { symbol: 'Cф', kz: 'Қала ауасындағы қазіргі фон', ru: 'Текущий фон загрязнения города' },
+    { symbol: 'Kp', kz: 'Жел мен ауа райының сейілту коэффициенті', ru: 'Коэффициент рассеивания ветром' },
+  ],
+  'f-cascade': [
+    { symbol: 'ПК₁, ПК₂', kz: 'Әр сүзгінің тазарту үлесі (мыс. 0,80 = 80%)', ru: 'КПД каждой ступени (напр. 0,80 = 80%)' },
+    { symbol: '1 − ПК', kz: 'Сүзгіден өтіп кеткен шаң үлесі', ru: 'Доля пыли, проскочившая фильтр' },
+    { symbol: 'ПКқос', kz: 'Бүкіл каскадтың жиынтық тиімділігі', ru: 'Общий КПД всех ступеней вместе' },
+  ],
+  'f-lotka': [
+    { symbol: 'N', kz: 'Түрдің қазіргі саны', ru: 'Текущая численность популяции' },
+    { symbol: 'η', kz: 'Таза өсу жылдамдығы (туу − өлу)', ru: 'Скорость прироста (рождаемость − смертность)' },
+    { symbol: 'K', kz: 'Орта сыйымдылығы (қорек пен орын шегі)', ru: 'Ёмкость среды (лимит пищи и места)' },
+    { symbol: 'K − N', kz: 'Бос қалған ресурс (N = K болса өсу тоқтайды)', ru: 'Свободный ресурс (при N = K рост = 0)' },
+  ],
+  'f-pyramid': [
+    { symbol: '100%', kz: 'Өсімдіктер (продуценттер)', ru: 'Растения (продуценты)' },
+    { symbol: '10%', kz: 'Шөпқоректілер (1-ретті консумент)', ru: 'Травоядные (консументы I)' },
+    { symbol: '1%', kz: 'Жыртқыштар (2-ретті консумент)', ru: 'Хищники (консументы II)' },
+    { symbol: '90%', kz: 'Әр сатыда жылу мен қозғалысқа жұмсалады', ru: 'Тратится на тепло и движение на каждом шаге' },
+  ],
+  'f-water': [
+    { symbol: '97%', kz: 'Тұзды мұхит суы', ru: 'Солёная вода мирового океана' },
+    { symbol: '0,04%', kz: 'Қолжетімді өзен суы', ru: 'Доступная пресная вода рек' },
+    { symbol: 'ЗШК ≤ 1', kz: 'Зиянды заттардың C/ШРК үлестер қосындысы', ru: 'Сумма долей C/ШРК всех примесей в воде' },
+    { symbol: 'pH 6,5–8,5', kz: 'Ауызсудың қалыпты қышқылдығы', ru: 'Норма кислотности питьевой воды' },
+  ],
+  'f-kz-codes': [
+    { symbol: '70 / 78 / 80', kz: 'ҚР орындары: экожүйе / өмір сапасы / АӘДИ', ru: 'Места РК: эко / качество жизни / ИРЧП' },
+    { symbol: '3–3–6–6', kz: '2007–2024 жж. ТД тұжырымдамасының 4 кезеңі', ru: '4 этапа Концепции УР РК (2007–2024 гг.)' },
+    { symbol: 'ЦВБ #1', kz: 'Әлемде 1-орын: Мырыш, Вольфрам, Барит', ru: '1-е место в мире: Цинк, Вольфрам, Барит' },
+    { symbol: '−25,5', kz: 'ШЖИ индексі (экотәуекел аймағы ~75%)', ru: 'Индекс ШЖИ (зона экориска ~75%)' },
+  ],
+};
 
 interface LogicVaultViewProps {
   lang: StudyLang;
@@ -34,7 +77,7 @@ interface LogicVaultViewProps {
   onNavigateSection: (section: AppSection, simId?: SimulationId) => void;
 }
 
-type VaultTab = 'strategy' | 'roots' | 'traps' | 'timeline' | 'flashcards';
+type VaultTab = 'formulas' | 'strategy' | 'traps' | 'roots' | 'flashcards';
 
 export function LogicVaultView({
   lang,
@@ -44,9 +87,8 @@ export function LogicVaultView({
   onOpenLecture,
   onNavigateSection,
 }: LogicVaultViewProps) {
-  const [tab, setTab] = useState<VaultTab>('strategy');
+  const [tab, setTab] = useState<VaultTab>('formulas');
   const [selectedRootId, setSelectedRootId] = useState<string>(ROOT_MORPHEMES[0].id);
-  const [expandedFormulaId, setExpandedFormulaId] = useState<string | null>(FORMULA_CHEATSHEET[0].id);
   const [trapQuery, setTrapQuery] = useState<string>('');
   const [cardFilter, setCardFilter] = useState<'all' | 'unmastered'>('all');
   const [cardIndex, setCardIndex] = useState<number>(0);
@@ -90,11 +132,11 @@ export function LogicVaultView({
   };
 
   const tabs: { id: VaultTab; ru: string; kz: string }[] = [
-    { id: 'strategy', ru: 'Методика и формулы', kz: 'Дайындық әдістемесі' },
-    { id: 'roots', ru: `Корни (${ROOT_MORPHEMES.length})`, kz: `Түбірлер (${ROOT_MORPHEMES.length})` },
+    { id: 'formulas', ru: `Формулы (${FORMULA_CHEATSHEET.length})`, kz: `Формулалар (${FORMULA_CHEATSHEET.length})` },
+    { id: 'strategy', ru: 'План (4 шага)', kz: 'Жоспар (4 қадам)' },
     { id: 'traps', ru: `Ловушки (${EXAM_TRAP_RULES.length})`, kz: `Тұзақтар (${EXAM_TRAP_RULES.length})` },
-    { id: 'timeline', ru: 'Учёные (1840–1949)', kz: 'Ғалымдар (1840–1949)' },
-    { id: 'flashcards', ru: `Флешкарты (${FLASHCARDS.length})`, kz: `Карталар (${FLASHCARDS.length})` },
+    { id: 'roots', ru: `Корни (${ROOT_MORPHEMES.length})`, kz: `Түбірлер (${ROOT_MORPHEMES.length})` },
+    { id: 'flashcards', ru: `Карточки (${FLASHCARDS.length})`, kz: `Карталар (${FLASHCARDS.length})` },
   ];
 
   return (
@@ -140,7 +182,133 @@ export function LogicVaultView({
       </div>
 
       <AnimatePresence mode="wait">
-        {/* TAB 0: METHODOLOGY PLAYBOOK + FORMULA CHEATSHEET + 5-SEC ELIMINATION */}
+        {/* TAB 0: CLEAN SYMBOL-BY-SYMBOL FORMULA DECODER */}
+        {tab === 'formulas' && (
+          <motion.div
+            key="formulas"
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            transition={{ duration: 0.16 }}
+            className="space-y-4"
+          >
+            <div className="rounded-2xl border border-[#0B7A53]/25 bg-gradient-to-r from-[#ECFDF5] via-white to-[#F0F9FF] px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5">
+                <Calculator className="h-5 w-5 text-[#0B7A53] shrink-0" aria-hidden="true" />
+                <div>
+                  <h2 className="text-sm sm:text-base font-black text-[#0F241D]">
+                    {lang === 'ru'
+                      ? 'Каждая формула разобрана по буквам'
+                      : 'Әр формуланың әр әрпі қарапайым тілмен түсіндірілген'}
+                  </h2>
+                  <p className="text-xs text-[#355246]">
+                    {lang === 'ru'
+                      ? 'Смотри расшифровку символов → готовый расчёт → проверяй в симуляторе за 1 клик.'
+                      : 'Белгілердің мағынасын қара → дайын есепті көр → симуляторда 1 батырмамен тексер.'}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => onNavigateSection('simulations', 'scrubber')}
+                className="self-start sm:self-auto inline-flex items-center gap-1.5 rounded-xl bg-[#0B7A53] hover:bg-[#096444] px-3.5 py-2 text-xs font-extrabold text-white shrink-0 cursor-pointer"
+              >
+                <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{lang === 'ru' ? 'Открыть симуляторы' : 'Симуляторларды ашу'}</span>
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              {FORMULA_CHEATSHEET.map((item) => {
+                const legend = FORMULA_SYMBOL_LEGEND[item.id] ?? [];
+                return (
+                  <div
+                    key={item.id}
+                    className="rounded-2xl border border-[#DCE5E0] bg-white p-4 sm:p-5 flex flex-col justify-between gap-3.5 shadow-2xs hover:border-[#0B7A53]/45 transition-colors"
+                  >
+                    <div className="space-y-3">
+                      {/* Header row */}
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <div className="text-[11px] font-bold text-[#0B7A53]">
+                            {lang === 'ru' ? `Лекция ${item.lectureId}` : `${item.lectureId}-дәріс`}
+                          </div>
+                          <h3 className="text-sm sm:text-base font-black text-[#0F241D] leading-snug mt-0.5">
+                            {lang === 'ru' ? item.titleRu : item.titleKz}
+                          </h3>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => onOpenLecture(item.lectureId)}
+                          className="shrink-0 inline-flex items-center gap-1 rounded-lg border border-[#DCE5E0] bg-[#F7F9F8] hover:bg-[#EDF2F0] px-2.5 py-1 text-[11px] font-bold text-[#355246] cursor-pointer"
+                        >
+                          <BookOpen className="h-3 w-3 text-[#0B7A53]" aria-hidden="true" />
+                          <span>{lang === 'ru' ? 'Конспект' : 'Дәріс'}</span>
+                        </button>
+                      </div>
+
+                      {/* Big Formula Display Box */}
+                      <div className="rounded-xl bg-[#0F241D] text-emerald-100 px-4 py-3 font-mono text-sm sm:text-base font-extrabold tracking-tight overflow-x-auto">
+                        {item.formula}
+                      </div>
+
+                      {/* Plain meaning */}
+                      <p className="text-xs sm:text-[13px] font-medium text-[#1E3A31] leading-relaxed">
+                        {lang === 'ru' ? item.meaningRu : item.meaningKz}
+                      </p>
+
+                      {/* Symbol-by-symbol pill legend */}
+                      {legend.length > 0 && (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                          {legend.map((sym) => (
+                            <div
+                              key={sym.symbol}
+                              className="rounded-lg bg-[#F7F9F8] border border-[#DCE5E0] px-2.5 py-1.5 flex items-start gap-2 text-[11.5px]"
+                            >
+                              <span className="font-mono font-black text-[#0B7A53] bg-white border border-[#0B7A53]/25 rounded px-1.5 py-0.5 shrink-0">
+                                {sym.symbol}
+                              </span>
+                              <span className="text-[#355246] leading-snug pt-0.5">
+                                {lang === 'ru' ? sym.ru : sym.kz}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Worked Example + Sim link */}
+                    <div className="space-y-2.5 pt-2 border-t border-[#EDF2F0]">
+                      <div className="rounded-xl bg-[#ECFDF5]/80 border border-[#0B7A53]/20 px-3.5 py-2.5 text-xs text-[#065F46] leading-relaxed">
+                        <strong className="text-[#0F241D]">
+                          {lang === 'ru' ? 'Готовый пример: ' : 'Дайын мысал: '}
+                        </strong>
+                        {lang === 'ru' ? item.exampleRu : item.exampleKz}
+                      </div>
+
+                      {item.linkedSim && (
+                        <button
+                          type="button"
+                          onClick={() => onNavigateSection('simulations', item.linkedSim)}
+                          className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#0B7A53] hover:bg-[#096444] py-2 px-3 text-xs font-extrabold text-white transition-colors cursor-pointer"
+                        >
+                          <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>
+                            {lang === 'ru'
+                              ? 'Проверить эту формулу в симуляторе →'
+                              : 'Осы формуланы симуляторда тексеру →'}
+                          </span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </motion.div>
+        )}
+
+        {/* TAB 1: CLEAN 4-STEP ROADMAP + 5-SEC ELIMINATION (De-cluttered — zero formula dump!) */}
         {tab === 'strategy' && (
           <motion.div
             key="strategy"
@@ -148,7 +316,7 @@ export function LogicVaultView({
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -6 }}
             transition={{ duration: 0.16 }}
-            className="space-y-6"
+            className="space-y-5"
           >
             {/* 4-Step Study Pipeline */}
             <div className="rounded-2xl border border-[#DCE5E0] bg-white p-4 sm:p-6 space-y-4">
@@ -158,7 +326,7 @@ export function LogicVaultView({
                   <h2 className="text-base sm:text-lg font-bold text-[#0F241D]">
                     {lang === 'ru'
                       ? 'Система подготовки за 4 шага'
-                      : 'Сессияға дайындалудың 4 қадамдық әдістемесі'}
+                      : 'Сессияға дайындалудың 4 қарапайым қадамы'}
                   </h2>
                 </div>
                 <span className="text-[11px] font-medium text-[#64748B]">
@@ -213,109 +381,14 @@ export function LogicVaultView({
               </div>
             </div>
 
-            {/* Interactive Formula & Number Cheat-Sheet */}
-            <div className="rounded-2xl border border-[#DCE5E0] bg-white p-4 sm:p-6 space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <Calculator className="h-4 w-4 text-[#0369A1]" aria-hidden="true" />
-                  <h2 className="text-base sm:text-lg font-bold text-[#0F241D]">
-                    {lang === 'ru'
-                      ? 'Шпаргалка формул и ключевых цифр'
-                      : 'Негізгі формулалар мен сандар анықтамалығы'}
-                  </h2>
-                </div>
-                <span className="text-[11px] text-[#64748B]">
-                  {lang === 'ru' ? 'Нажми на карточку для разбора' : 'Талдау үшін картаны бас'}
-                </span>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                {FORMULA_CHEATSHEET.map((item) => {
-                  const isOpen = expandedFormulaId === item.id;
-                  return (
-                    <div
-                      key={item.id}
-                      className={`rounded-xl border transition-colors ${
-                        isOpen
-                          ? 'border-[#0B7A53] bg-[#ECFDF5]/40'
-                          : 'border-[#DCE5E0] bg-[#F7F9F8]'
-                      }`}
-                    >
-                      <button
-                        type="button"
-                        onClick={() => setExpandedFormulaId(isOpen ? null : item.id)}
-                        aria-expanded={isOpen}
-                        className="w-full p-4 text-left space-y-1.5 cursor-pointer"
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-[11px] font-semibold text-[#4A5F57]">
-                            {lang === 'ru' ? `Лекция ${item.lectureId}` : `${item.lectureId}-дәріс`}
-                          </span>
-                          <span className="text-[11px] font-semibold text-[#0B7A53]">
-                            {isOpen
-                              ? lang === 'ru'
-                                ? 'Скрыть'
-                                : 'Жабу'
-                              : lang === 'ru'
-                              ? 'Пример →'
-                              : 'Мысал →'}
-                          </span>
-                        </div>
-                        <div className="font-mono text-sm sm:text-base font-extrabold text-[#0F241D] break-words">
-                          {item.formula}
-                        </div>
-                        <div className="text-xs font-bold text-[#355246]">
-                          {lang === 'ru' ? item.titleRu : item.titleKz}
-                        </div>
-                      </button>
-
-                      {isOpen && (
-                        <div className="border-t border-[#DCE5E0] px-4 pb-4 pt-3 space-y-2.5 text-xs">
-                          <p className="text-[#1E3A31] leading-relaxed">
-                            {lang === 'ru' ? item.meaningRu : item.meaningKz}
-                          </p>
-                          <div className="rounded-lg bg-white border border-[#DCE5E0] p-3 text-[#065F46] font-medium leading-relaxed">
-                            <strong className="text-[#0F241D]">
-                              {lang === 'ru' ? 'На тесте: ' : 'Емтиханда: '}
-                            </strong>
-                            {lang === 'ru' ? item.exampleRu : item.exampleKz}
-                          </div>
-                          <div className="flex flex-wrap gap-2 pt-0.5">
-                            <button
-                              type="button"
-                              onClick={() => onOpenLecture(item.lectureId)}
-                              className="inline-flex items-center gap-1 rounded-md border border-[#DCE5E0] bg-white px-2.5 py-1.5 text-[11px] font-semibold text-[#0F241D] hover:bg-[#EDF2F0] cursor-pointer"
-                            >
-                              <BookOpen className="h-3 w-3 text-[#0B7A53]" aria-hidden="true" />
-                              {lang === 'ru' ? `Открыть лекцию ${item.lectureId}` : `${item.lectureId}-дәрісті ашу`}
-                            </button>
-                            {item.linkedSim && (
-                              <button
-                                type="button"
-                                onClick={() => onNavigateSection('simulations', item.linkedSim)}
-                                className="inline-flex items-center gap-1 rounded-md bg-[#0B7A53] px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-[#096444] cursor-pointer"
-                              >
-                                <Sparkles className="h-3 w-3" aria-hidden="true" />
-                                {lang === 'ru' ? 'Покрутить модель' : 'Симуляторда көру'}
-                              </button>
-                            )}
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-
             {/* 5-Second Elimination Method */}
             <div className="rounded-2xl border border-[#DCE5E0] bg-white p-4 sm:p-6 space-y-4">
               <div className="flex items-center gap-2">
                 <Zap className="h-4 w-4 text-[#B45309]" aria-hidden="true" />
                 <h2 className="text-base sm:text-lg font-bold text-[#0F241D]">
                   {lang === 'ru'
-                    ? 'Алгоритм отсечения вариантов за 5 секунд'
-                    : 'Дұрыс жауапты 5 секундта табу алгоритмі'}
+                    ? 'Как отсекать лишние варианты за 5 секунд'
+                    : 'Қате нұсқаларды 5 секундта алып тастау тәсілі'}
                 </h2>
               </div>
 
@@ -518,92 +591,6 @@ export function LogicVaultView({
                   </div>
                 </div>
               ))}
-            </div>
-          </motion.div>
-        )}
-
-        {/* TAB 3: SCIENTIST TIMELINE (Responsive Mobile Cards + Desktop Table) */}
-        {tab === 'timeline' && (
-          <motion.div
-            key="timeline"
-            initial={{ opacity: 0, y: 6 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -6 }}
-            transition={{ duration: 0.16 }}
-            className="space-y-3"
-          >
-            {/* Mobile Vertical Timeline Cards (< md) */}
-            <div className="md:hidden space-y-2.5">
-              {SCIENTIST_TIMELINE.map((m) => (
-                <div
-                  key={m.year + m.name}
-                  className="rounded-xl border border-[#DCE5E0] bg-white p-4 space-y-2"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <span className="rounded-md bg-[#0B7A53] px-2 py-0.5 font-mono text-xs font-bold text-white tabular-nums">
-                        {m.year}
-                      </span>
-                      <span className="text-sm font-bold text-[#0F241D]">
-                        {lang === 'kz' ? (m.nameKz ?? m.name) : m.name}
-                      </span>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => onOpenLecture(m.lectureId)}
-                      className="text-[11px] font-semibold text-[#0369A1] hover:underline whitespace-nowrap shrink-0 cursor-pointer"
-                    >
-                      {lang === 'ru' ? `Лекция ${m.lectureId}` : `${m.lectureId}-дәріс`}
-                    </button>
-                  </div>
-                  <p className="text-xs text-[#355246] leading-relaxed">
-                    {lang === 'ru' ? m.contributionRu : m.contributionKz}
-                  </p>
-                  <div className="rounded-lg bg-[#FFFBEB] border border-[#F59E0B]/25 px-3 py-1.5 text-[11px] font-medium text-[#92400E]">
-                    {lang === 'ru' ? m.mnemonicRu : m.mnemonicKz}
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            {/* Desktop Table (md+) */}
-            <div className="hidden md:block overflow-hidden rounded-xl border border-[#DCE5E0] bg-white">
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-sm border-collapse">
-                  <thead className="bg-[#EDF2F0] text-xs text-[#355246]">
-                    <tr>
-                      <th className="px-4 py-3 font-semibold">{lang === 'ru' ? 'Год' : 'Жыл'}</th>
-                      <th className="px-4 py-3 font-semibold">{lang === 'ru' ? 'Учёный' : 'Ғалым'}</th>
-                      <th className="px-4 py-3 font-semibold">{lang === 'ru' ? 'Что вёл / доказал' : 'Негізгі үлесі'}</th>
-                      <th className="px-4 py-3 font-semibold">{lang === 'ru' ? 'Мнемоника' : 'Есте сақтау'}</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[#DCE5E0]">
-                    {SCIENTIST_TIMELINE.map((m) => (
-                      <tr key={m.year + m.name} className="hover:bg-[#F7F9F8] transition-colors">
-                        <td className="px-4 py-3.5 font-mono font-bold text-[#0B7A53] tabular-nums whitespace-nowrap">
-                          {m.year}
-                        </td>
-                        <td className="px-4 py-3.5 font-semibold text-[#0F241D] whitespace-nowrap">
-                          <button
-                            type="button"
-                            onClick={() => onOpenLecture(m.lectureId)}
-                            className="hover:text-[#0B7A53] hover:underline cursor-pointer text-left"
-                          >
-                            {lang === 'kz' ? (m.nameKz ?? m.name) : m.name}
-                          </button>
-                        </td>
-                        <td className="px-4 py-3.5 text-[#355246]">
-                          {lang === 'ru' ? m.contributionRu : m.contributionKz}
-                        </td>
-                        <td className="px-4 py-3.5 text-xs text-[#B45309] font-medium">
-                          {lang === 'ru' ? m.mnemonicRu : m.mnemonicKz}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
             </div>
           </motion.div>
         )}

@@ -32,12 +32,14 @@ interface QuizEngineViewProps {
   showRuHelper: boolean;
   initialMode: QuizMode;
   initialLectureFilter: number | 'all';
+  currentLectureId: number;
   sessionNonce: number;
   progress: StudyProgress;
   onRecordAnswer: (questionId: string, isCorrect: boolean) => void;
   onFinishMockExam: (record: ExamAttemptRecord) => void;
-  onUpdateActiveQuiz: (session: SavedQuizSession | null) => void;
+  onUpdateActiveQuiz: (session: SavedQuizSession | null, syncToCloud?: boolean) => void;
   onOpenLecture: (lectureId: number) => void;
+  onToggleLectureCompleted?: (lectureId: number) => void;
 }
 
 const OPTION_LETTERS = ['A', 'B', 'C', 'D'] as const;
@@ -48,16 +50,23 @@ export function QuizEngineView({
   showRuHelper,
   initialMode,
   initialLectureFilter,
+  currentLectureId,
   sessionNonce,
   progress,
   onRecordAnswer,
   onFinishMockExam,
   onUpdateActiveQuiz,
   onOpenLecture,
+  onToggleLectureCompleted,
 }: QuizEngineViewProps) {
+  const safeInitialFilter: number | 'all' =
+    initialMode === 'practice' && initialLectureFilter === 'all'
+      ? currentLectureId
+      : initialLectureFilter;
+
   const [mode, setMode] = useState<QuizMode>(initialMode);
   const [examSize, setExamSize] = useState<ExamSize>(30);
-  const [lectureFilter, setLectureFilter] = useState<number | 'all'>(initialLectureFilter);
+  const [lectureFilter, setLectureFilter] = useState<number | 'all'>(safeInitialFilter);
   const [questions, setQuestions] = useState<QuizQuestion[]>([]);
   const [currentIdx, setCurrentIdx] = useState<number>(0);
   const [answers, setAnswers] = useState<Record<string, number>>({});
@@ -156,7 +165,13 @@ export function QuizEngineView({
     hydratedRef.current = true;
 
     const saved = progress.activeQuiz;
-    if (saved && saved.questionIds.length > 0) {
+    const isEmptyStaleMarathon =
+      saved &&
+      saved.mode === 'practice' &&
+      saved.lectureFilter === 'all' &&
+      Object.keys(saved.answers ?? {}).length === 0;
+
+    if (saved && saved.questionIds.length > 0 && !isEmptyStaleMarathon) {
       const restored = saved.questionIds
         .map((id) => QUESTION_MAP.get(id))
         .filter((q): q is QuizQuestion => Boolean(q));
@@ -174,7 +189,7 @@ export function QuizEngineView({
       }
     }
 
-    startSession(initialMode, initialLectureFilter, examSize);
+    startSession(initialMode, safeInitialFilter, examSize);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialMode, initialLectureFilter, sessionNonce]);
 
@@ -183,7 +198,7 @@ export function QuizEngineView({
     setRuPeekOpen(false);
   }, [currentIdx]);
 
-  // Keep persisted quiz state synced when answers / index / submitted change
+  // Keep persisted quiz state synced to cloud ONLY when meaningful progress changes (answers/mode/submit)
   useEffect(() => {
     if (!hydratedRef.current || questions.length === 0) return;
     onUpdateActiveQuiz(
@@ -196,10 +211,30 @@ export function QuizEngineView({
         currentIdx,
         submitted,
         secondsLeft
-      )
+      ),
+      true
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode, lectureFilter, examSize, questions, answers, currentIdx, submitted]);
+  }, [mode, lectureFilter, examSize, questions, answers, submitted]);
+
+  // Save currentIdx locally only (no serverless invocation on simple Next/Prev clicks)
+  useEffect(() => {
+    if (!hydratedRef.current || questions.length === 0) return;
+    onUpdateActiveQuiz(
+      buildSessionSnapshot(
+        mode,
+        lectureFilter,
+        examSize,
+        questions,
+        answers,
+        currentIdx,
+        submitted,
+        secondsLeft
+      ),
+      false
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentIdx]);
 
   // Countdown timer strictly for timed mock exam
   useEffect(() => {
@@ -216,7 +251,7 @@ export function QuizEngineView({
     return () => window.clearInterval(id);
   }, [mode, submitted, questions.length]);
 
-  // Periodically save timer state to activeQuiz outside state updater
+  // Periodically cache timer state LOCALLY ONLY (syncToCloud = false -> saves ~95% Vercel calls during exam!)
   useEffect(() => {
     if (!hydratedRef.current || mode !== 'exam' || submitted || questions.length === 0) return;
     if (secondsLeft % 5 === 0 || secondsLeft === 0) {
@@ -230,7 +265,8 @@ export function QuizEngineView({
           currentIdx,
           submitted,
           secondsLeft
-        )
+        ),
+        false
       );
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -307,21 +343,28 @@ export function QuizEngineView({
         <div className="flex flex-wrap items-center gap-1.5 rounded-xl bg-[#EDF2F0] p-1.5 border border-[#DCE5E0]">
           <button
             type="button"
-            onClick={() => startSession('practice', lectureFilter)}
+            onClick={() =>
+              startSession(
+                'practice',
+                typeof lectureFilter === 'number' ? lectureFilter : currentLectureId,
+              )
+            }
             className={`px-3.5 py-2 min-h-[40px] text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-              mode === 'practice'
-                ? 'bg-white text-[#0F241D] shadow-xs'
+              mode === 'practice' && lectureFilter !== 'all'
+                ? 'bg-white text-[#0B7A53] shadow-xs'
                 : 'text-[#4A5F57] hover:text-[#0F241D]'
             }`}
           >
-            {lang === 'ru' ? 'Обучение с разбором' : 'Түсіндірмемен оқу'}
+            {lang === 'ru'
+              ? `По лекции (7 вопр.)`
+              : `Дәріс тесті (7 сұрақ)`}
           </button>
           <button
             type="button"
             onClick={() => startSession('exam', 'all', examSize)}
             className={`px-3.5 py-2 min-h-[40px] text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
               mode === 'exam'
-                ? 'bg-white text-[#0F241D] shadow-xs'
+                ? 'bg-white text-[#0B7A53] shadow-xs'
                 : 'text-[#4A5F57] hover:text-[#0F241D]'
             }`}
           >
@@ -332,13 +375,24 @@ export function QuizEngineView({
             onClick={() => startSession('mistakes', 'all')}
             className={`px-3.5 py-2 min-h-[40px] text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
               mode === 'mistakes'
-                ? 'bg-white text-[#0F241D] shadow-xs'
+                ? 'bg-white text-[#0B7A53] shadow-xs'
                 : 'text-[#4A5F57] hover:text-[#0F241D]'
             }`}
           >
             {lang === 'ru'
               ? `Ошибки (${progress.mistakeIds.length})`
               : `Қателер (${progress.mistakeIds.length})`}
+          </button>
+          <button
+            type="button"
+            onClick={() => startSession('practice', 'all')}
+            className={`px-3 py-2 min-h-[40px] text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              mode === 'practice' && lectureFilter === 'all'
+                ? 'bg-white text-[#0F241D] shadow-xs'
+                : 'text-[#64748B] hover:text-[#0F241D]'
+            }`}
+          >
+            {lang === 'ru' ? `Марафон (${totalQuestions})` : `Марафон (${totalQuestions})`}
           </button>
         </div>
       </div>
@@ -386,38 +440,74 @@ export function QuizEngineView({
         </div>
       )}
 
-      {/* Lecture Filter Bar (Practice mode only) */}
+      {/* Lecture Filter Bar (Practice mode only) — Single Lecture 7-Question Selector First! */}
       {mode === 'practice' && (
-        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 rounded-xl border border-[#DCE5E0] bg-white p-3">
-          <span className="text-xs font-semibold text-[#4A5F57] mr-1">
-            {lang === 'ru' ? 'Тема:' : 'Тақырып:'}
-          </span>
-          <button
-            type="button"
-            onClick={() => startSession('practice', 'all')}
-            className={`rounded-md px-2.5 py-1.5 min-h-[34px] text-xs font-semibold transition-colors cursor-pointer ${
-              lectureFilter === 'all'
-                ? 'bg-[#0B7A53] text-white'
-                : 'bg-[#F7F9F8] text-[#355246] hover:bg-[#EDF2F0]'
-            }`}
-          >
-            {lang === 'ru' ? `Все ${totalLectures} (${totalQuestions})` : `Барлығы (${totalQuestions})`}
-          </button>
-          {LECTURES.map((lec) => (
-            <button
-              key={lec.id}
-              type="button"
-              onClick={() => startSession('practice', lec.id)}
-              className={`rounded-md px-2.5 py-1.5 min-h-[34px] text-xs font-mono font-semibold transition-colors cursor-pointer ${
-                lectureFilter === lec.id
-                  ? 'bg-[#0B7A53] text-white'
-                  : 'bg-[#F7F9F8] text-[#355246] hover:bg-[#EDF2F0]'
-              }`}
-              title={lang === 'ru' ? lec.titleRu : lec.titleKz}
-            >
-              {lang === 'ru' ? `Л${lec.id}` : `Д${lec.id}`}
-            </button>
-          ))}
+        <div className="rounded-xl border border-[#DCE5E0] bg-white p-3.5 space-y-2.5">
+          {typeof lectureFilter === 'number' ? (
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#EDF2F0]">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="rounded-full bg-[#0B7A53] text-white px-2.5 py-0.5 font-mono text-[11px] font-extrabold shrink-0">
+                  {lang === 'ru' ? `Лекция ${lectureFilter} · 7 вопр.` : `${lectureFilter}-дәріс · 7 сұрақ`}
+                </span>
+                <span className="text-xs sm:text-sm font-bold text-[#0F241D] truncate">
+                  {(() => {
+                    const lec = LECTURES.find((l) => l.id === lectureFilter);
+                    return lec ? (lang === 'ru' ? lec.titleRu : lec.titleKz) : '';
+                  })()}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => onOpenLecture(lectureFilter)}
+                className="inline-flex items-center gap-1 text-xs font-bold text-[#0369A1] hover:underline shrink-0 cursor-pointer"
+              >
+                <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{lang === 'ru' ? 'Вернуться к конспекту' : 'Дәріске оралу'}</span>
+              </button>
+            </div>
+          ) : (
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#EDF2F0]">
+              <span className="text-xs font-bold text-[#0F241D]">
+                {lang === 'ru'
+                  ? `Полный марафон (${totalQuestions} вопросов). Хочешь короткий тест на 7 вопросов? Выбери лекцию ниже:`
+                  : `Толық марафон (${totalQuestions} сұрақ). Тек 7 сұрақтық шағын тест керек пе? Төменнен дәрісті таңда:`}
+              </span>
+            </div>
+          )}
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            {LECTURES.map((lec) => {
+              const solvedInLec = QUIZ_QUESTIONS.filter(
+                (q) => q.lectureId === lec.id && progress.answeredCorrectIds.includes(q.id),
+              ).length;
+              const isAllSolved = solvedInLec === 7;
+              const isSelected = lectureFilter === lec.id;
+              return (
+                <button
+                  key={lec.id}
+                  type="button"
+                  onClick={() => startSession('practice', lec.id)}
+                  className={`rounded-lg px-2.5 py-1.5 min-h-[34px] text-xs font-mono font-bold transition-colors cursor-pointer inline-flex items-center gap-1 ${
+                    isSelected
+                      ? 'bg-[#0B7A53] text-white shadow-2xs'
+                      : isAllSolved
+                        ? 'bg-[#ECFDF5] text-[#065F46] border border-[#0B7A53]/25 hover:bg-[#D1FAE5]'
+                        : 'bg-[#F7F9F8] text-[#355246] border border-[#DCE5E0]/70 hover:bg-[#EDF2F0]'
+                  }`}
+                  title={lang === 'ru' ? lec.titleRu : lec.titleKz}
+                >
+                  <span>{lang === 'ru' ? `Л${lec.id}` : `Д${lec.id}`}</span>
+                  <span
+                    className={`text-[10px] tabular-nums ${
+                      isSelected ? 'text-emerald-100' : 'opacity-75'
+                    }`}
+                  >
+                    {isAllSolved ? '✓' : `${solvedInLec}/7`}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
         </div>
       )}
 
@@ -497,13 +587,36 @@ export function QuizEngineView({
               </p>
 
               <div className="pt-3 flex flex-wrap gap-2.5">
+                {mode === 'practice' && typeof lectureFilter === 'number' && lectureFilter < totalLectures && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!progress.completedLectures.includes(lectureFilter)) {
+                        onToggleLectureCompleted?.(lectureFilter);
+                      }
+                      onOpenLecture(lectureFilter + 1);
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#0B7A53] px-4 py-2.5 min-h-[42px] text-xs font-extrabold text-white hover:bg-[#096444] cursor-pointer"
+                  >
+                    <span>
+                      {lang === 'ru'
+                        ? `Завершить лекцию #${lectureFilter} → к лекции #${lectureFilter + 1}`
+                        : `${lectureFilter}-дәрісті аяқтап, ${lectureFilter + 1}-дәріске өту`}
+                    </span>
+                    <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => startSession(mode, lectureFilter, examSize)}
-                  className="inline-flex items-center gap-2 rounded-lg bg-[#0B7A53] px-4 py-2.5 min-h-[42px] text-xs font-semibold text-white hover:bg-[#096444] cursor-pointer"
+                  className={`inline-flex items-center gap-2 rounded-lg px-4 py-2.5 min-h-[42px] text-xs font-semibold cursor-pointer ${
+                    mode === 'practice' && typeof lectureFilter === 'number' && lectureFilter < totalLectures
+                      ? 'border border-[#DCE5E0] bg-white text-[#0F241D] hover:bg-[#F7F9F8]'
+                      : 'bg-[#0B7A53] text-white hover:bg-[#096444]'
+                  }`}
                 >
                   <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                  {lang === 'ru' ? 'Новый вариант' : 'Жаңа нұсқа'}
+                  {lang === 'ru' ? 'Пройти ещё раз' : 'Қайта тапсыру'}
                 </button>
                 {progress.mistakeIds.length > 0 && (
                   <button

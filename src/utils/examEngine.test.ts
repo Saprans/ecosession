@@ -7,7 +7,23 @@ import { LECTURE_RICH_STORIES } from '../data/lectureStories';
 import { QUIZ_QUESTIONS } from '../data/questions';
 import { COURSE_SCIENTISTS, SCIENTIST_BY_ID } from '../data/scientists';
 import { DEEP_TERMS_BY_LECTURE } from '../data/termDetails';
-import { ALL_TERM_ILLUSTRATION_IDS, renderTermArtwork } from '../components/illustrations/TermIllustration';
+import { renderTermArtPart1, TERM_ART_PART1_IDS } from '../components/illustrations/TermArtPart1';
+import { renderTermArtPart2, TERM_ART_PART2_IDS } from '../components/illustrations/TermArtPart2';
+import { renderTermArtPart3, TERM_ART_PART3_IDS } from '../components/illustrations/TermArtPart3';
+
+const ALL_TERM_ILLUSTRATION_IDS: readonly string[] = [
+  ...TERM_ART_PART1_IDS,
+  ...TERM_ART_PART2_IDS,
+  ...TERM_ART_PART3_IDS,
+];
+
+function renderTermArtwork(termId: string, lang: 'kz' | 'ru') {
+  return (
+    renderTermArtPart1(termId, lang) ??
+    renderTermArtPart2(termId, lang) ??
+    renderTermArtPart3(termId, lang)
+  );
+}
 import {
   ELIMINATION_RULES,
   EXAM_TRAP_RULES,

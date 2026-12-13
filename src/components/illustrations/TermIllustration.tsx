@@ -1,21 +1,45 @@
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import type { StudyLang } from '../../types/ecology';
-import { renderTermArtPart1, TERM_ART_PART1_IDS } from './TermArtPart1';
-import { renderTermArtPart2, TERM_ART_PART2_IDS } from './TermArtPart2';
-import { renderTermArtPart3, TERM_ART_PART3_IDS } from './TermArtPart3';
 
-export const ALL_TERM_ILLUSTRATION_IDS: readonly string[] = [
-  ...TERM_ART_PART1_IDS,
-  ...TERM_ART_PART2_IDS,
-  ...TERM_ART_PART3_IDS,
-];
+type ArtPartIndex = 1 | 2 | 3;
+type ArtRenderer = (termId: string, lang: StudyLang) => ReactNode | null;
 
-export function renderTermArtwork(termId: string, lang: StudyLang): ReactNode | null {
-  return (
-    renderTermArtPart1(termId, lang) ??
-    renderTermArtPart2(termId, lang) ??
-    renderTermArtPart3(termId, lang)
-  );
+const loadedRenderers: Partial<Record<ArtPartIndex, ArtRenderer>> = {};
+const inflightLoads: Partial<Record<ArtPartIndex, Promise<ArtRenderer>>> = {};
+
+function resolvePartForTermId(termId: string): ArtPartIndex {
+  const m = termId.match(/^l(\d+)-/i);
+  const lecNum = m ? Number(m[1]) : 1;
+  if (lecNum <= 5) return 1;
+  if (lecNum <= 10) return 2;
+  return 3;
+}
+
+function loadPartRenderer(part: ArtPartIndex): Promise<ArtRenderer> {
+  const cached = loadedRenderers[part];
+  if (cached) return Promise.resolve(cached);
+
+  const existing = inflightLoads[part];
+  if (existing) return existing;
+
+  const promise = (async () => {
+    if (part === 1) {
+      const mod = await import('./TermArtPart1');
+      loadedRenderers[1] = mod.renderTermArtPart1;
+      return mod.renderTermArtPart1;
+    }
+    if (part === 2) {
+      const mod = await import('./TermArtPart2');
+      loadedRenderers[2] = mod.renderTermArtPart2;
+      return mod.renderTermArtPart2;
+    }
+    const mod = await import('./TermArtPart3');
+    loadedRenderers[3] = mod.renderTermArtPart3;
+    return mod.renderTermArtPart3;
+  })();
+
+  inflightLoads[part] = promise;
+  return promise;
 }
 
 interface TermIllustrationProps {
@@ -27,8 +51,8 @@ interface TermIllustrationProps {
 
 /**
  * Renders the unique bespoke bilingual SVG infographic for each of the 84 course terms.
- * Compact mode renders a crisp 2:1 preview thumbnail for list rows; full mode renders a
- * publication-grade framed visual card right below the "Кім және қашан ұсынды?" origin banner.
+ * Artwork banks (Lectures 1-5, 6-10, 11-15) are code-split into 3 lazy chunks so the
+ * initial app bundle stays fast and saves Vercel Fast Data Transfer bandwidth.
  */
 export function TermIllustration({
   termId,
@@ -36,18 +60,39 @@ export function TermIllustration({
   compact = false,
   className = '',
 }: TermIllustrationProps) {
-  const art = renderTermArtwork(termId, lang);
+  const part = resolvePartForTermId(termId);
+  const [renderer, setRenderer] = useState<ArtRenderer | null>(() => loadedRenderers[part] ?? null);
 
-  if (!art) {
-    return null;
-  }
+  useEffect(() => {
+    let alive = true;
+    const cached = loadedRenderers[part];
+    if (cached) {
+      setRenderer(() => cached);
+      return;
+    }
+    setRenderer(null);
+    void loadPartRenderer(part).then((fn) => {
+      if (alive) {
+        setRenderer(() => fn);
+      }
+    });
+    return () => {
+      alive = false;
+    };
+  }, [part]);
+
+  const art = renderer ? renderer(termId, lang) : null;
 
   if (compact) {
     return (
       <div
         className={`relative overflow-hidden rounded-xl border border-[#DCE5E0] bg-[#FAFDFB] shadow-2xs shrink-0 ${className}`}
       >
-        <div className="w-full h-full">{art}</div>
+        {art ? (
+          <div className="w-full h-full">{art}</div>
+        ) : (
+          <div className="w-full h-full animate-pulse bg-gradient-to-br from-[#ECFDF5] via-[#F7F9F8] to-[#E0F2FE]" />
+        )}
       </div>
     );
   }
@@ -65,7 +110,17 @@ export function TermIllustration({
           {termId}
         </span>
       </div>
-      <div className="aspect-[2/1] w-full bg-[#FAFDFB]">{art}</div>
+      <div className="aspect-[2/1] w-full bg-[#FAFDFB]">
+        {art ? (
+          art
+        ) : (
+          <div className="w-full h-full flex items-center justify-center animate-pulse bg-gradient-to-br from-[#ECFDF5]/70 via-[#FAFDFB] to-[#F0F9FF]/70">
+            <span className="text-[11px] font-semibold text-[#64748B]">
+              {lang === 'ru' ? 'Загрузка схемы...' : 'Сызба жүктелуде...'}
+            </span>
+          </div>
+        )}
+      </div>
     </figure>
   );
 }

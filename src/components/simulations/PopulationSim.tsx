@@ -120,7 +120,7 @@ export function PopulationSim({ lang }: PopulationSimProps) {
               <h3 className="text-lg font-bold text-[#0F241D]">
                 {lang === 'ru'
                   ? 'Динамика популяции: Лотка (J) vs Логистический рост (S)'
-                  : 'Популяция динамикасы: Лотки (J) және Шектеулік заңы (S)'}
+                  : 'Популяция динамикасы: Лотка (J) және шектеулі өсу (S)'}
               </h3>
               <p className="text-xs text-[#4A5F57] mt-0.5 font-mono">
                 dN/dT = ηN &nbsp;vs&nbsp; dN/dT = ηN(K − N)/K
@@ -205,7 +205,7 @@ export function PopulationSim({ lang }: PopulationSimProps) {
             <div className="mt-2 flex flex-wrap items-center gap-5 px-2 text-xs">
               <span className="inline-flex items-center gap-2 text-[#991B1B] font-medium">
                 <span className="h-0.5 w-5 border-t-2 border-dashed border-[#DC2626]" />
-                {lang === 'ru' ? 'Лотка (без границ):' : 'Лотки (шексіз):'}{' '}
+                {lang === 'ru' ? 'Лотка (без границ):' : 'Лотка (шексіз):'}{' '}
                 <strong className="font-mono tabular-nums">{current.exponentialN}</strong>
               </span>
               <span className="inline-flex items-center gap-2 text-[#065F46] font-medium">
@@ -218,8 +218,53 @@ export function PopulationSim({ lang }: PopulationSimProps) {
         </div>
 
         {/* Sliders */}
-        <div className="lg:col-span-4 rounded-xl border border-[#DCE5E0] bg-white p-5 sm:p-6 flex flex-col justify-between gap-5">
+        <div className="lg:col-span-4 rounded-xl border border-[#DCE5E0] bg-white p-5 sm:p-6 flex flex-col justify-between gap-4">
           <div className="space-y-4">
+            {/* 1-Click Scenario Presets */}
+            <div className="space-y-1.5">
+              <div className="text-[11px] font-bold uppercase tracking-wide text-[#4A5F57]">
+                {lang === 'ru' ? 'Сценарии роста' : 'Өсу сценарийлері'}
+              </div>
+              <div className="grid grid-cols-3 gap-1.5">
+                {[
+                  { ru: 'Богатый лес', kz: 'Кең орта', eta: 0.85, k: 260 },
+                  { ru: 'Норма', kz: 'Қалыпты', eta: 0.65, k: 180 },
+                  { ru: 'Мало еды', kz: 'Тар орта', eta: 0.9, k: 100 },
+                ].map((p) => (
+                  <button
+                    key={p.ru}
+                    type="button"
+                    onClick={() => {
+                      setEta(p.eta);
+                      setCapK(p.k);
+                      setStep(16);
+                      setPlaying(false);
+                    }}
+                    className={`rounded-lg border px-2 py-1.5 text-[11px] font-bold transition-colors cursor-pointer ${
+                      capK === p.k && eta === p.eta
+                        ? 'border-[#0B7A53] bg-[#ECFDF5] text-[#065F46]'
+                        : 'border-[#DCE5E0] bg-[#F7F9F8] text-[#355246] hover:bg-white'
+                    }`}
+                  >
+                    {lang === 'ru' ? p.ru : p.kz}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="rounded-lg border border-[#0B7A53]/25 bg-[#ECFDF5]/60 p-3 text-xs text-[#0F241D] leading-relaxed">
+              <strong className="text-[#065F46]">
+                {lang === 'ru' ? 'Что происходит сейчас: ' : 'Қазір не болып жатыр: '}
+              </strong>
+              {current.logisticN >= capK * 0.92
+                ? lang === 'ru'
+                  ? `Реальный рост (зелёная линия) упёрся в потолок K=${capK}: пищи больше нет, поэтому (K−N)→0.`
+                  : `Нақты өсу (жасыл сызық) K=${capK} шегіне тірелді: қорек таусылғандықтан (K−N)→0 болып тоқтады.`
+                : lang === 'ru'
+                  ? `Пока особей (${current.logisticN}) намного меньше K=${capK}, обе кривые растут быстро.`
+                  : `Әзірше даралар саны (${current.logisticN}) K=${capK} шегінен аз, сондықтан өсім жылдам жүруде.`}
+            </div>
+
             <div>
               <div className="flex justify-between text-sm font-semibold text-[#0F241D] mb-1.5">
                 <label htmlFor="eta-slider">

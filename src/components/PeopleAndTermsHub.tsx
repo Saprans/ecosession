@@ -22,6 +22,28 @@ import { DEEP_TERMS_BY_LECTURE } from '../data/termDetails';
 import type { DeepTerm, HistoricalEraId, ScientistProfile, StudyLang } from '../types/ecology';
 import { TermIllustration } from './illustrations/TermIllustration';
 
+export function formatScientistDate(raw: string, lang: StudyLang): string {
+  if (lang !== 'ru') return raw;
+  const trimmed = raw.trim();
+  // Convert "б.з.д. IV ғ." -> "IV в. до н.э."
+  const bceCentury = trimmed.match(/^б\.з\.д\.\s+([IVXLCDM]+)\s*ғ\.$/i);
+  if (bceCentury) {
+    return `${bceCentury[1]} в. до н.э.`;
+  }
+  // Convert "б.з.д. 384 – 322 жж." -> "384 – 322 гг. до н.э."
+  const bceRange = trimmed.match(/^б\.з\.д\.\s+(.+?)\s*жж\.$/i);
+  if (bceRange) {
+    return `${bceRange[1]} гг. до н.э.`;
+  }
+  return trimmed
+    .replace(/б\.з\.д\.\s*/gi, 'до н.э. ')
+    .replace(/ж\.\s*туған/gi, 'г.р.')
+    .replace(/жж\./gi, 'гг.')
+    .replace(/ж\./gi, 'г.')
+    .replace(/ғғ\./gi, 'вв.')
+    .replace(/ғ\./gi, 'в.');
+}
+
 interface PortraitImageProps {
   scientist: ScientistProfile;
   className?: string;
@@ -164,18 +186,21 @@ export function ScientistDetailCard({
   indexLabel,
   onOpenLecture,
 }: ScientistDetailCardProps) {
+  const formattedKeyYear = formatScientistDate(scientist.keyYear, lang);
+  const formattedLifespan = formatScientistDate(scientist.lifespan, lang);
+
   return (
-    <div className="rounded-2xl border border-[#DCE5E0] bg-[#FAFDFB] p-4 sm:p-5 space-y-4">
-      {/* Portrait + Core Identity Header */}
-      <div className="flex flex-col sm:flex-row gap-4 items-start border-b border-[#DCE5E0] pb-4">
-        <div className="w-28 h-34 sm:w-32 sm:h-40 rounded-2xl overflow-hidden border-2 border-[#0B7A53]/25 shadow-sm shrink-0 mx-auto sm:mx-0">
+    <div className="rounded-2xl border border-[#DCE5E0] bg-[#FAFDFB] p-4 sm:p-5 space-y-3.5">
+      {/* Unified Portrait + Identity + Short Biography Hero (Zero hollow whitespace on desktop!) */}
+      <div className="flex flex-col sm:flex-row gap-4 sm:gap-5 items-start border-b border-[#DCE5E0] pb-4">
+        <div className="w-28 h-36 sm:w-32 sm:h-44 rounded-2xl overflow-hidden border-2 border-[#0B7A53]/25 shadow-sm shrink-0 mx-auto sm:mx-0">
           <ScientistPortrait scientist={scientist} className="w-full h-full" />
         </div>
 
-        <div className="flex-1 min-w-0 space-y-2 text-center sm:text-left">
+        <div className="flex-1 min-w-0 space-y-2.5 text-center sm:text-left">
           <div className="flex flex-wrap items-center justify-center sm:justify-start gap-1.5">
             <span className="inline-flex items-center rounded-full bg-[#0B7A53] text-white px-2.5 py-0.5 font-mono text-[11px] font-extrabold">
-              {scientist.keyYear}
+              {formattedKeyYear}
             </span>
             {scientist.lectureIds.map((lecId) => (
               <button
@@ -188,6 +213,10 @@ export function ScientistDetailCard({
                 {onOpenLecture && <ArrowRight className="w-3 h-3" />}
               </button>
             ))}
+            <span className="inline-flex items-center gap-1 rounded-full bg-white border border-[#DCE5E0] px-2.5 py-0.5 text-[11px] font-bold text-[#065F46]">
+              <GraduationCap className="w-3 h-3 shrink-0" />
+              <span>{lang === 'ru' ? scientist.keyBadgeRu : scientist.keyBadgeKz}</span>
+            </span>
           </div>
 
           <div>
@@ -195,31 +224,26 @@ export function ScientistDetailCard({
               {lang === 'ru' ? scientist.nameRu : scientist.nameKz}
             </h3>
             <p className="text-xs font-semibold text-[#4A5F57] mt-0.5">
-              {scientist.lifespan} ·{' '}
+              {formattedLifespan} ·{' '}
               {lang === 'ru' ? scientist.countryRoleRu : scientist.countryRoleKz}
             </p>
           </div>
 
-          <div className="inline-flex items-center gap-1.5 rounded-xl bg-white border border-[#DCE5E0] px-3 py-1.5 text-xs font-bold text-[#065F46]">
-            <GraduationCap className="w-3.5 h-3.5 shrink-0" />
-            <span>{lang === 'ru' ? scientist.keyBadgeRu : scientist.keyBadgeKz}</span>
+          {/* Short Human Biography seamlessly inside hero band */}
+          <div className="rounded-xl bg-white border border-[#DCE5E0] p-3 text-left space-y-1">
+            <div className="text-[10.5px] font-extrabold uppercase tracking-wide text-[#4A5F57]">
+              {lang === 'ru' ? 'Кто это (краткая биография)' : 'Қысқаша өмірбаяны'}
+            </div>
+            <p className="text-[13px] sm:text-sm text-[#1E3A31] leading-relaxed">
+              {lang === 'ru' ? scientist.bioRu : scientist.bioKz}
+            </p>
+            {dualHelper && (
+              <p className="text-xs text-[#64748B] border-t border-[#EDF2F0] pt-1.5 leading-relaxed">
+                {scientist.bioRu}
+              </p>
+            )}
           </div>
         </div>
-      </div>
-
-      {/* 1. Short Human Biography */}
-      <div className="rounded-xl bg-white border border-[#DCE5E0] p-3.5 space-y-1.5">
-        <div className="text-[11px] font-extrabold uppercase tracking-wide text-[#4A5F57]">
-          {lang === 'ru' ? 'Кто это (краткая биография)' : 'Қысқаша өмірбаяны (бұл кім?)'}
-        </div>
-        <p className="text-[13.5px] sm:text-sm text-[#1E3A31] leading-relaxed">
-          {lang === 'ru' ? scientist.bioRu : scientist.bioKz}
-        </p>
-        {dualHelper && (
-          <p className="text-xs text-[#64748B] border-t border-[#EDF2F0] pt-1.5 leading-relaxed">
-            {scientist.bioRu}
-          </p>
-        )}
       </div>
 
       {/* 2. What They Contributed / Opened */}
@@ -467,7 +491,7 @@ export function PeopleAndTermsHub({
         exit={{ opacity: 0, y: 20 }}
         transition={{ duration: 0.2 }}
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-4xl h-[92dvh] sm:h-[88dvh] flex flex-col rounded-t-3xl sm:rounded-3xl bg-white border border-[#DCE5E0] shadow-2xl overflow-hidden"
+        className="w-full max-w-5xl h-[92dvh] sm:h-[88dvh] flex flex-col rounded-t-3xl sm:rounded-3xl bg-white border border-[#DCE5E0] shadow-2xl overflow-hidden"
       >
         {/* Top Sticky Header */}
         <div className="p-3.5 sm:p-5 border-b border-[#DCE5E0] bg-gradient-to-b from-[#F5FBF8] to-white space-y-2.5 sm:space-y-3 shrink-0">
@@ -774,7 +798,7 @@ export function PeopleAndTermsHub({
                             <div className="flex-1 min-w-0 space-y-1">
                               <div className="flex flex-wrap items-center gap-1.5">
                                 <span className="rounded-md bg-[#0B7A53] text-white px-2 py-0.5 font-mono text-[10.5px] font-extrabold">
-                                  {person.keyYear}
+                                  {formatScientistDate(person.keyYear, lang)}
                                 </span>
                                 <span className="font-mono text-[10px] font-bold text-[#64748B]">
                                   #{globalIdx}
@@ -822,7 +846,7 @@ export function PeopleAndTermsHub({
                         className="w-full h-full group-hover:scale-105 transition-transform duration-300"
                       />
                       <span className="absolute top-2 left-2 rounded-lg bg-[#0F241D]/80 text-white px-2 py-0.5 font-mono text-[10px] font-bold backdrop-blur-xs">
-                        {person.keyYear}
+                        {formatScientistDate(person.keyYear, lang)}
                       </span>
                       <span className="absolute bottom-2 right-2 rounded-lg bg-white/90 text-[#065F46] px-1.5 py-0.5 font-mono text-[10px] font-extrabold shadow-2xs">
                         {person.lectureIds.map((id) => `#${id}`).join(' ')}

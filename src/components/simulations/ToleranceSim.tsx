@@ -268,8 +268,36 @@ export function ToleranceSim({ lang }: ToleranceSimProps) {
         </div>
 
         {/* Controls & Live State Readout */}
-        <div className="lg:col-span-4 rounded-xl border border-[#DCE5E0] bg-white p-5 sm:p-6 flex flex-col justify-between gap-5">
-          <div className="space-y-4">
+        <div className="lg:col-span-4 rounded-xl border border-[#DCE5E0] bg-white p-5 sm:p-6 flex flex-col justify-between gap-4">
+          <div className="space-y-3.5">
+            {/* 1-Click Scenario Presets */}
+            <div className="space-y-1.5">
+              <div className="text-[11px] font-bold uppercase tracking-wide text-[#4A5F57]">
+                {lang === 'ru' ? 'Быстрые сценарии' : 'Дайын сценарийлер'}
+              </div>
+              <div className="grid grid-cols-2 gap-1.5">
+                {[
+                  { t: -15, ru: 'Мороз −15°C', kz: 'Аяз −15°C' },
+                  { t: 16, ru: 'Оптимум +16°C', kz: 'Оптимум +16°C' },
+                  { t: 25, ru: '+25°C (форель ✗)', kz: '+25°C (форель ✗)' },
+                  { t: 46, ru: 'Жара +46°C', kz: 'Аптап +46°C' },
+                ].map((preset) => (
+                  <button
+                    key={preset.t}
+                    type="button"
+                    onClick={() => setTemp(preset.t)}
+                    className={`rounded-lg border px-2.5 py-1.5 text-[11px] font-bold transition-colors cursor-pointer ${
+                      temp === preset.t
+                        ? 'border-[#0B7A53] bg-[#ECFDF5] text-[#065F46]'
+                        : 'border-[#DCE5E0] bg-[#F7F9F8] text-[#355246] hover:bg-white'
+                    }`}
+                  >
+                    {lang === 'ru' ? preset.ru : preset.kz}
+                  </button>
+                ))}
+              </div>
+            </div>
+
             <div>
               <div className="flex items-center justify-between text-sm font-semibold text-[#0F241D] mb-2">
                 <label htmlFor="temp-slider">
@@ -409,7 +437,40 @@ export function ToleranceSim({ lang }: ToleranceSimProps) {
             </p>
           </div>
 
-          <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="lg:col-span-7 space-y-3">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-[11px] font-bold text-[#4A5F57] mr-1">
+                {lang === 'ru' ? 'Проверь опыт:' : 'Тәжірибе таңда:'}
+              </span>
+              {[
+                {
+                  labelRu: 'Дефицит азота (25%)',
+                  labelKz: 'Азот тапшы (25%)',
+                  vals: { water: 85, light: 80, nitrogen: 25, heat: 90 },
+                },
+                {
+                  labelRu: 'Засуха (вода 15%)',
+                  labelKz: 'Құрғақшылық (су 15%)',
+                  vals: { water: 15, light: 95, nitrogen: 85, heat: 90 },
+                },
+                {
+                  labelRu: 'Баланс (85%)',
+                  labelKz: 'Теңгерім (85%)',
+                  vals: { water: 85, light: 85, nitrogen: 85, heat: 85 },
+                },
+              ].map((p) => (
+                <button
+                  key={p.labelRu}
+                  type="button"
+                  onClick={() => setBarrel(p.vals)}
+                  className="rounded-lg border border-[#DCE5E0] bg-[#F7F9F8] hover:border-[#0B7A53] hover:bg-[#ECFDF5] px-2.5 py-1 text-[11px] font-bold text-[#355246] transition-colors cursor-pointer"
+                >
+                  {lang === 'ru' ? p.labelRu : p.labelKz}
+                </button>
+              ))}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             {staveMeta.map((s) => {
               const Icon = s.icon;
               const val = barrel[s.key];
@@ -444,6 +505,7 @@ export function ToleranceSim({ lang }: ToleranceSimProps) {
                 </div>
               );
             })}
+            </div>
           </div>
         </div>
       </div>
