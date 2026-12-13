@@ -131,6 +131,41 @@ function saveUserCache(userId: string, progress: StudyProgress): void {
   }
 }
 
+interface RestoreSpot {
+  section?: ViewSection;
+  lectureId?: number;
+  lectureStep?: LectureStepId;
+  activeSim?: SimulationId;
+  scrollY?: number;
+}
+
+const VALID_SECTIONS: ReadonlySet<string> = new Set([
+  'lectures',
+  'simulations',
+  'logic',
+  'quiz',
+  'admin',
+]);
+const VALID_SIMS: ReadonlySet<string> = new Set([
+  'tolerance',
+  'population',
+  'pyramid',
+  'biosphere',
+  'scrubber',
+]);
+
+function readRestoreSpot(userId: string): RestoreSpot | null {
+  try {
+    const raw = window.sessionStorage.getItem(`ecosess_restore_spot_${userId}`);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as RestoreSpot;
+    if (!parsed || typeof parsed !== 'object') return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
 interface StudyWorkspaceProps {
   user: AuthUser;
   initialServerProgress?: StudyProgress | Record<string, unknown>;
@@ -163,16 +198,40 @@ export const StudyWorkspace: React.FC<StudyWorkspaceProps> = ({
     return merged;
   }, [user.id, initialServerProgress]);
 
+  const restoreSpot = useMemo(() => readRestoreSpot(user.id), [user.id]);
+
   const [progress, setProgress] = useState<StudyProgress>(initialMerged);
   const [syncState, setSyncState] = useState<'saved' | 'syncing' | 'offline'>('saved');
+  const [updatingNotice, setUpdatingNotice] = useState<boolean>(false);
 
-  const [section, setSection] = useState<ViewSection>(initialMerged.lastSection ?? 'lectures');
+  const [section, setSection] = useState<ViewSection>(() => {
+    if (restoreSpot?.section && VALID_SECTIONS.has(restoreSpot.section)) {
+      if (restoreSpot.section === 'admin' && user.role !== 'admin') return 'lectures';
+      return restoreSpot.section;
+    }
+    return initialMerged.lastSection ?? 'lectures';
+  });
   const [langPref, setLangPref] = useState<LangPreference>(() => loadSavedLangPref());
-  const [selectedLectureId, setSelectedLectureId] = useState<number>(() =>
-    resolveInitialLectureId(initialMerged, LECTURES.length),
-  );
-  const [lectureStep, setLectureStep] = useState<LectureStepId>(1);
-  const [activeSim, setActiveSim] = useState<SimulationId>(initialMerged.lastSim ?? 'tolerance');
+  const [selectedLectureId, setSelectedLectureId] = useState<number>(() => {
+    if (
+      typeof restoreSpot?.lectureId === 'number' &&
+      restoreSpot.lectureId >= 1 &&
+      restoreSpot.lectureId <= LECTURES.length
+    ) {
+      return restoreSpot.lectureId;
+    }
+    return resolveInitialLectureId(initialMerged, LECTURES.length);
+  });
+  const [lectureStep, setLectureStep] = useState<LectureStepId>(() => {
+    const step = restoreSpot?.lectureStep;
+    return step === 1 || step === 2 || step === 3 || step === 4 ? step : 1;
+  });
+  const [activeSim, setActiveSim] = useState<SimulationId>(() => {
+    if (restoreSpot?.activeSim && VALID_SIMS.has(restoreSpot.activeSim)) {
+      return restoreSpot.activeSim;
+    }
+    return initialMerged.lastSim ?? 'tolerance';
+  });
   const [quizInitialMode, setQuizInitialMode] = useState<QuizMode>(
     initialMerged.activeQuiz?.mode ?? 'practice',
   );
@@ -195,6 +254,23 @@ export const StudyWorkspace: React.FC<StudyWorkspaceProps> = ({
   const syncTimerRef = useRef<number | null>(null);
   const syncInFlightRef = useRef<boolean>(false);
   const lastBeaconAtRef = useRef<number>(0);
+  const seenBuildVersionRef = useRef<string | null>(
+    typeof __APP_BUILD_ID__ === 'string' && __APP_BUILD_ID__ !== 'local-dev'
+      ? __APP_BUILD_ID__
+      : null,
+  );
+  const autoReloadTriggeredRef = useRef<boolean>(false);
+  const uiSpotRef = useRef<{
+    section: ViewSection;
+    lectureId: number;
+    lectureStep: LectureStepId;
+    activeSim: SimulationId;
+  }>({
+    section,
+    lectureId: selectedLectureId,
+    lectureStep,
+    activeSim,
+  });
   const presenceRef = useRef<PresencePayload>({
     section: 'lectures',
     lectureId: 1,
@@ -207,6 +283,32 @@ export const StudyWorkspace: React.FC<StudyWorkspaceProps> = ({
   useEffect(() => {
     progressRef.current = progress;
   }, [progress]);
+
+  useEffect(() => {
+    uiSpotRef.current = {
+      section,
+      lectureId: selectedLectureId,
+      lectureStep,
+      activeSim,
+    };
+  }, [section, selectedLectureId, lectureStep, activeSim]);
+
+  // Restore scroll position seamlessly after a zero-loss auto-update reload, then clear one-shot key
+  useEffect(() => {
+    if (!restoreSpot) return;
+    try {
+      window.sessionStorage.removeItem(`ecosess_restore_spot_${user.id}`);
+    } catch {
+      // ignore
+    }
+    if (typeof restoreSpot.scrollY === 'number' && restoreSpot.scrollY > 40) {
+      const targetY = restoreSpot.scrollY;
+      const timer = window.setTimeout(() => {
+        window.scrollTo({ top: targetY, behavior: 'auto' });
+      }, 120);
+      return () => window.clearTimeout(timer);
+    }
+  }, [restoreSpot, user.id]);
 
   const lang: StudyLang = langPref === 'ru' ? 'ru' : 'kz';
   const showRuHelper = langPref === 'dual';
@@ -334,6 +436,56 @@ export const StudyWorkspace: React.FC<StudyWorkspaceProps> = ({
         return;
       }
       setSyncState('saved');
+
+      // Zero-loss automatic reload when a newer production build is deployed on Vercel!
+      const serverVer = res.buildVersion;
+      if (serverVer && serverVer !== 'local-dev') {
+        if (!seenBuildVersionRef.current) {
+          seenBuildVersionRef.current = serverVer;
+        } else if (serverVer !== seenBuildVersionRef.current && !autoReloadTriggeredRef.current) {
+          let alreadyReloaded = false;
+          try {
+            alreadyReloaded =
+              window.sessionStorage.getItem('ecosess_reloaded_build') === serverVer;
+          } catch {
+            // ignore
+          }
+          if (!alreadyReloaded) {
+            autoReloadTriggeredRef.current = true;
+            try {
+              window.sessionStorage.setItem('ecosess_reloaded_build', serverVer);
+              window.sessionStorage.setItem(
+                `ecosess_restore_spot_${user.id}`,
+                JSON.stringify({
+                  ...uiSpotRef.current,
+                  scrollY: Math.round(window.scrollY || 0),
+                }),
+              );
+            } catch {
+              // ignore
+            }
+            // Persist full current progress locally AND remotely before reloading so zero progress is ever lost
+            saveUserCache(user.id, progressRef.current);
+            if (!payloadProgress || progressDirtyRef.current) {
+              try {
+                await apiSync({
+                  progress: progressRef.current,
+                  presence: presenceRef.current,
+                  studyDeltaSec: 0,
+                  events: pendingEventsRef.current.splice(0, 20),
+                });
+                progressDirtyRef.current = false;
+              } catch {
+                // Local cache is already saved and will merge on reload
+              }
+            }
+            setUpdatingNotice(true);
+            window.setTimeout(() => {
+              window.location.reload();
+            }, 1600);
+          }
+        }
+      }
     },
     [user.id, onSignedOut],
   );
@@ -775,6 +927,22 @@ export const StudyWorkspace: React.FC<StudyWorkspaceProps> = ({
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F6F8F7] text-[#0F241D]">
+      {/* Zero-loss auto-update banner shown for 1.6s right before soft reload */}
+      {updatingNotice && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed top-3 left-1/2 -translate-x-1/2 z-50 w-[calc(100%-1.5rem)] max-w-md rounded-2xl border border-emerald-400/50 bg-[#0F241D]/95 text-emerald-100 px-4 py-3 shadow-2xl backdrop-blur-md flex items-center gap-2.5 text-xs font-bold"
+        >
+          <Loader2 className="w-4 h-4 animate-spin text-emerald-400 shrink-0" />
+          <span>
+            {lang === 'ru'
+              ? '✨ Платформа обновилась — весь прогресс сохранён, обновляем страницу...'
+              : '✨ Платформа жаңартылды — прогресің толық сақталды, бет жаңаруда...'}
+          </span>
+        </div>
+      )}
+
       {/* Slim Single-Row Sticky Header (Uncluttered on Mobile!) */}
       <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-[#DCE5E0]/90">
         <div className="max-w-[1480px] mx-auto px-3.5 sm:px-6 lg:px-8 h-14 md:h-16 flex items-center justify-between gap-2 sm:gap-4">

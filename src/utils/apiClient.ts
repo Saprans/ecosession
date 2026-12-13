@@ -36,6 +36,7 @@ export interface AuthSessionResponse {
   user?: AuthUser;
   progress?: StudyProgress | Record<string, unknown>;
   metrics?: UserStudyMetrics;
+  buildVersion?: string;
 }
 
 export interface AdminSessionRow {
@@ -217,7 +218,13 @@ export async function apiSync(payload: {
   presence: PresencePayload;
   studyDeltaSec: number;
   events: TelemetryEvent[];
-}): Promise<{ ok: boolean; reason?: string; totalStudySeconds?: number; todayStudySeconds?: number }> {
+}): Promise<{
+  ok: boolean;
+  reason?: string;
+  totalStudySeconds?: number;
+  todayStudySeconds?: number;
+  buildVersion?: string;
+}> {
   try {
     const res = await fetch('/api/sync', {
       method: 'POST',
@@ -230,6 +237,7 @@ export async function apiSync(payload: {
       reason?: string;
       totalStudySeconds?: number;
       todayStudySeconds?: number;
+      buildVersion?: string;
     };
   } catch {
     return { ok: false, reason: 'network_error' };

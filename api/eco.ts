@@ -4,6 +4,10 @@ const SESSION_COOKIE = 'ecosess_sid';
 const HAS_SESSION_COOKIE = 'ecosess_has';
 const SESSION_MAX_AGE_SEC = 60 * 60 * 24 * 90; // 90 days persistent session
 const MAX_BODY_BYTES = 128 * 1024; // 128 KB max JSON payload
+const SERVER_BUILD_VERSION =
+  process.env.VERCEL_GIT_COMMIT_SHA ||
+  process.env.VERCEL_DEPLOYMENT_ID ||
+  'local-dev';
 
 // Lightweight per-instance sliding window rate limiter to prevent spam/brute-force
 const rateBuckets = new Map<string, number[]>();
@@ -359,6 +363,7 @@ export async function handleEcoRequest(req: Request): Promise<Response> {
           user: data.user,
           progress: data.progress,
           metrics: data.metrics,
+          buildVersion: SERVER_BUILD_VERSION,
         },
         200,
         buildAuthCookies(rawToken, secure, false),
@@ -401,7 +406,13 @@ export async function handleEcoRequest(req: Request): Promise<Response> {
           buildAuthCookies('', secure, true),
         );
       }
-      return jsonResponse(data, 200);
+      return jsonResponse(
+        {
+          ...data,
+          buildVersion: SERVER_BUILD_VERSION,
+        },
+        200,
+      );
     }
 
     if (route === 'error-report' && method === 'POST') {
@@ -442,7 +453,13 @@ export async function handleEcoRequest(req: Request): Promise<Response> {
       if (!data.ok) {
         return jsonResponse({ ok: false, reason: 'forbidden' }, 403);
       }
-      return jsonResponse(data, 200);
+      return jsonResponse(
+        {
+          ...data,
+          buildVersion: SERVER_BUILD_VERSION,
+        },
+        200,
+      );
     }
 
     if (route === 'admin/action' && method === 'POST') {
@@ -466,7 +483,13 @@ export async function handleEcoRequest(req: Request): Promise<Response> {
         const status = data.reason === 'forbidden' ? 403 : 400;
         return jsonResponse(data, status);
       }
-      return jsonResponse(data, 200);
+      return jsonResponse(
+        {
+          ...data,
+          buildVersion: SERVER_BUILD_VERSION,
+        },
+        200,
+      );
     }
 
     return jsonResponse({ ok: false, reason: 'not_found', errorCode: makeErrorCode('404') }, 404);

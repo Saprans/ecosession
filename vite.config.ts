@@ -68,8 +68,16 @@ export default defineConfig(({ mode }) => {
   const rootDir = import.meta.dirname ?? path.resolve('.');
   const env = loadEnv(mode, rootDir, '');
 
+  const buildId =
+    process.env.VERCEL_GIT_COMMIT_SHA ||
+    process.env.VERCEL_DEPLOYMENT_ID ||
+    'local-dev';
+
   return {
     base: process.env.GITHUB_ACTIONS ? './' : '/',
+    define: {
+      __APP_BUILD_ID__: JSON.stringify(buildId),
+    },
     plugins: [
       react(),
       tailwindcss(),
