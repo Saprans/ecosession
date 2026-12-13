@@ -1,0 +1,147 @@
+import { motion, AnimatePresence } from 'motion/react';
+import type { SimulationId, StudyLang } from '../types/ecology';
+import { ToleranceSim } from './simulations/ToleranceSim';
+import { PopulationSim } from './simulations/PopulationSim';
+import {
+  BiosphereSim,
+  PyramidSim,
+  ScrubberSim,
+} from './simulations/PyramidBiosphereScrubberSims';
+
+interface SimulationsHubProps {
+  lang: StudyLang;
+  activeSim: SimulationId;
+  onSelectSim: (id: SimulationId) => void;
+  onStartLectureQuiz: (lectureId: number) => void;
+}
+
+const SIM_TABS: {
+  id: SimulationId;
+  lectureId: number;
+  labelRu: string;
+  labelKz: string;
+  subRu: string;
+  subKz: string;
+}[] = [
+  {
+    id: 'tolerance',
+    lectureId: 2,
+    labelRu: 'Шелфорд и Либих',
+    labelKz: 'Шелфорд және Либих',
+    subRu: 'Лекция 2',
+    subKz: '2-дәріс',
+  },
+  {
+    id: 'population',
+    lectureId: 3,
+    labelRu: 'Популяции и связи',
+    labelKz: 'Популяция және байланыс',
+    subRu: 'Лекция 3',
+    subKz: '3-дәріс',
+  },
+  {
+    id: 'pyramid',
+    lectureId: 4,
+    labelRu: 'Пирамида 10%',
+    labelKz: '10% пирамидасы',
+    subRu: 'Лекция 4',
+    subKz: '4-дәріс',
+  },
+  {
+    id: 'biosphere',
+    lectureId: 5,
+    labelRu: 'Зонд биосферы',
+    labelKz: 'Биосфера зонды',
+    subRu: 'Лекция 5',
+    subKz: '5-дәріс',
+  },
+  {
+    id: 'scrubber',
+    lectureId: 9,
+    labelRu: 'Пылеуловители и ШРШ',
+    labelKz: 'Шаңұстаушы және ШРШ',
+    subRu: 'Лекция 9',
+    subKz: '9-дәріс',
+  },
+];
+
+export function SimulationsHub({
+  lang,
+  activeSim,
+  onSelectSim,
+  onStartLectureQuiz,
+}: SimulationsHubProps) {
+  const currentTab = SIM_TABS.find((t) => t.id === activeSim) ?? SIM_TABS[0];
+
+  return (
+    <section className="space-y-6">
+      <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+        <div>
+          <p className="text-xs font-medium text-[#4A5F57]">
+            {lang === 'ru'
+              ? 'Интерактивные модели · 5 ключевых законов и формул курса'
+              : 'Интерактивті модельдер · Курстың 5 негізгі заңы мен формуласы'}
+          </p>
+          <h1 className="mt-1 text-2xl sm:text-3xl font-bold tracking-tight text-[#0F241D]">
+            {lang === 'ru' ? 'Лаборатория наглядной экологии' : 'Көрнекі экология зертханасы'}
+          </h1>
+        </div>
+        <button
+          type="button"
+          onClick={() => onStartLectureQuiz(currentTab.lectureId)}
+          className="self-start md:self-auto rounded-lg border border-[#0B7A53] bg-white px-4 py-2 text-xs font-semibold text-[#0B7A53] hover:bg-[#0B7A53] hover:text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+        >
+          {lang === 'ru'
+            ? `Закрепить тестом (${currentTab.subRu})`
+            : `Тестпен бекіту (${currentTab.subKz})`}
+        </button>
+      </div>
+
+      {/* Segmented Simulator Switcher */}
+      <div
+        role="tablist"
+        aria-label={lang === 'ru' ? 'Выбор симуляции' : 'Симуляцияны таңдау'}
+        className="flex flex-wrap items-center gap-1.5 rounded-xl bg-[#EDF2F0] p-1.5 border border-[#DCE5E0]"
+      >
+        {SIM_TABS.map((tab) => {
+          const isActive = tab.id === activeSim;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={isActive}
+              onClick={() => onSelectSim(tab.id)}
+              className={`px-3.5 py-2 text-xs font-semibold rounded-lg transition-all whitespace-nowrap shrink-0 cursor-pointer ${
+                isActive
+                  ? 'bg-white text-[#0F241D] shadow-xs'
+                  : 'text-[#4A5F57] hover:text-[#0F241D]'
+              }`}
+            >
+              {lang === 'ru' ? tab.labelRu : tab.labelKz}
+              <span className="ml-1.5 text-[11px] font-normal text-[#64748B]">
+                · {lang === 'ru' ? tab.subRu : tab.subKz}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      <AnimatePresence mode="wait">
+        <motion.div
+          key={activeSim}
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -6 }}
+          transition={{ duration: 0.18 }}
+        >
+          {activeSim === 'tolerance' && <ToleranceSim lang={lang} />}
+          {activeSim === 'population' && <PopulationSim lang={lang} />}
+          {activeSim === 'pyramid' && <PyramidSim lang={lang} />}
+          {activeSim === 'biosphere' && <BiosphereSim lang={lang} />}
+          {activeSim === 'scrubber' && <ScrubberSim lang={lang} />}
+        </motion.div>
+      </AnimatePresence>
+    </section>
+  );
+}
