@@ -197,21 +197,29 @@ export const AccessGateView: React.FC<AccessGateViewProps> = ({
             >
               <BorderBeam colorFrom="#10b981" colorTo="#34d399" durationSec={7} />
 
-              {/* Staring Kitten Video */}
+              {/* Staring Kitten Video — dual MP4 + WebM + staring-cat.jpg poster/fallback (never 503 anime girl!) */}
               <div className="relative mx-auto w-36 h-36 sm:w-40 sm:h-40 rounded-2xl overflow-hidden border-2 border-emerald-400/40 shadow-[0_0_40px_-8px_rgba(16,185,129,0.45)] bg-slate-900">
                 {!videoFallback ? (
                   <video
-                    src="/media/staring-cat.webm"
                     autoPlay
                     loop
                     muted
                     playsInline
+                    preload="auto"
+                    poster="/media/staring-cat.jpg"
                     onError={() => setVideoFallback(true)}
                     className="h-full w-full object-cover"
-                  />
+                  >
+                    <source src="/media/staring-cat.mp4" type="video/mp4" />
+                    <source
+                      src="/media/staring-cat.webm"
+                      type="video/webm"
+                      onError={() => setVideoFallback(true)}
+                    />
+                  </video>
                 ) : (
                   <img
-                    src="/media/tech-error.jpg"
+                    src="/media/staring-cat.jpg"
                     alt="Кот смотрит"
                     className="h-full w-full object-cover"
                   />
