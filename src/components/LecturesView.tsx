@@ -33,6 +33,7 @@ import { DEEP_TERMS_BY_LECTURE } from '../data/termDetails';
 import type { ScientistProfile, SimulationId, StudyLang, StudyProgress } from '../types/ecology';
 import { SafeIllustration } from './SafeIllustration';
 import { LectureSvgDiagram } from './diagrams/LectureSvgDiagrams';
+import { TermIllustration } from './illustrations/TermIllustration';
 import {
   PeopleAndTermsHub,
   ScientistDetailCard,
@@ -1078,6 +1079,9 @@ export function LecturesView({
                                   onOpenScientist={(sid) => openPeopleTermsHub('people', 'all', sid)}
                                 />
 
+                                {/* 2. BESPOKE VISUAL ILLUSTRATION FOR THIS EXACT TERM */}
+                                <TermIllustration termId={currentTerm.id} lang={lang} />
+
                                 <div className="rounded-xl bg-[#ECFDF5] border border-[#0B7A53]/25 p-3.5 space-y-1.5">
                                   <div className="text-[11px] font-extrabold uppercase tracking-wide text-[#065F46]">
                                     {lang === 'ru'
@@ -1194,6 +1198,7 @@ export function LecturesView({
                                   dualHelper={dualHelper}
                                   onOpenScientist={(sid) => openPeopleTermsHub('people', 'all', sid)}
                                 />
+                                <TermIllustration termId={term.id} lang={lang} />
                                 <p className="text-xs sm:text-[13px] font-medium text-[#065F46] bg-[#ECFDF5] rounded-lg px-3 py-2 leading-relaxed">
                                   {lang === 'ru' ? term.simpleRu : term.simpleKz}
                                 </p>

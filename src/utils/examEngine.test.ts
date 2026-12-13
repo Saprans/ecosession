@@ -7,6 +7,7 @@ import { LECTURE_RICH_STORIES } from '../data/lectureStories';
 import { QUIZ_QUESTIONS } from '../data/questions';
 import { COURSE_SCIENTISTS, SCIENTIST_BY_ID } from '../data/scientists';
 import { DEEP_TERMS_BY_LECTURE } from '../data/termDetails';
+import { ALL_TERM_ILLUSTRATION_IDS, renderTermArtwork } from '../components/illustrations/TermIllustration';
 import {
   ELIMINATION_RULES,
   EXAM_TRAP_RULES,
@@ -344,5 +345,60 @@ test('scientist profiles and rich lecture stories cover all 15 lectures with ver
     for (const sid of story.scientistIds) {
       assert.ok(SCIENTIST_BY_ID[sid], `Unknown scientist id ${sid} referenced in lecture ${lecId}`);
     }
+  }
+});
+
+test('every single deep term (84/84) has its own unique bilingual illustration and Kazakh explanations match Russian depth', () => {
+  const allTerms = Object.values(DEEP_TERMS_BY_LECTURE).flat();
+  assert.equal(allTerms.length, 84);
+
+  const artIdSet = new Set(ALL_TERM_ILLUSTRATION_IDS);
+  assert.equal(
+    artIdSet.size,
+    ALL_TERM_ILLUSTRATION_IDS.length,
+    'ALL_TERM_ILLUSTRATION_IDS must not contain duplicates',
+  );
+  assert.equal(artIdSet.size, allTerms.length, 'Every single DeepTerm must have a unique illustration');
+
+  for (const term of allTerms) {
+    assert.ok(artIdSet.has(term.id), `Missing illustration ID for term ${term.id}`);
+    assert.ok(renderTermArtwork(term.id, 'kz') !== null, `Null Kazakh SVG for ${term.id}`);
+    assert.ok(renderTermArtwork(term.id, 'ru') !== null, `Null Russian SVG for ${term.id}`);
+  }
+
+  // Kazakh vs Russian explanatory depth parity guardrails
+  for (const lec of LECTURES) {
+    assert.ok(
+      lec.exampleKz.length >= lec.exampleRu.length * 0.85,
+      `Lecture ${lec.id} exampleKz shorter than expected vs exampleRu`,
+    );
+    assert.ok(
+      lec.logicRuleKz.length >= lec.logicRuleRu.length * 0.85,
+      `Lecture ${lec.id} logicRuleKz shorter than expected vs logicRuleRu`,
+    );
+    const kzBulletsLen = lec.bulletPointsKz.join(' ').length;
+    const ruBulletsLen = lec.bulletPointsRu.join(' ').length;
+    assert.ok(
+      kzBulletsLen >= ruBulletsLen * 0.9,
+      `Lecture ${lec.id} bulletPointsKz (${kzBulletsLen}) lags behind bulletPointsRu (${ruBulletsLen})`,
+    );
+  }
+
+  for (const q of QUIZ_QUESTIONS) {
+    assert.ok(
+      q.explanationKz.length >= q.explanationRu.length * 0.84,
+      `Question ${q.id} explanationKz shorter than explanationRu`,
+    );
+    assert.ok(
+      q.logicTipKz.length >= q.logicTipRu.length * 0.82,
+      `Question ${q.id} logicTipKz shorter than logicTipRu`,
+    );
+  }
+
+  for (const trap of EXAM_TRAP_RULES) {
+    assert.ok(
+      trap.truthKz.length >= trap.truthRu.length * 0.85,
+      `Exam trap ${trap.id} truthKz shorter than truthRu`,
+    );
   }
 });

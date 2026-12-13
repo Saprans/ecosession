@@ -20,6 +20,7 @@ import { LECTURES } from '../data/lectures';
 import { COURSE_SCIENTISTS, HISTORICAL_ERAS, SCIENTIST_BY_ID } from '../data/scientists';
 import { DEEP_TERMS_BY_LECTURE } from '../data/termDetails';
 import type { DeepTerm, HistoricalEraId, ScientistProfile, StudyLang } from '../types/ecology';
+import { TermIllustration } from './illustrations/TermIllustration';
 
 interface PortraitImageProps {
   scientist: ScientistProfile;
@@ -852,7 +853,7 @@ export function PeopleAndTermsHub({
                   : 'space-y-3'
               }
             >
-              {filteredTerms.map(({ lectureId, illustrationSrc, term }) => {
+              {filteredTerms.map(({ lectureId, term }) => {
                 const isExpanded = expandedTermId === term.id;
                 return (
                   <div
@@ -870,11 +871,11 @@ export function PeopleAndTermsHub({
                       onClick={() => setExpandedTermId(isExpanded ? null : term.id)}
                       className="w-full p-3 sm:p-3.5 text-left flex items-start gap-3 hover:bg-white transition-colors cursor-pointer"
                     >
-                      <img
-                        src={illustrationSrc}
-                        alt=""
-                        loading="lazy"
-                        className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl object-cover border border-[#DCE5E0] shrink-0 bg-[#EDF2F0] mt-0.5"
+                      <TermIllustration
+                        termId={term.id}
+                        lang={lang}
+                        compact
+                        className="w-20 h-11 sm:w-24 sm:h-12 mt-0.5"
                       />
                       <div className="flex-1 min-w-0 space-y-1">
                         {/* Year & Lecture FIRST */}
@@ -931,7 +932,10 @@ export function PeopleAndTermsHub({
                               onOpenScientist={jumpToScientist}
                             />
 
-                            {/* 2. ESSENCE / PLAIN-LANGUAGE EXPLANATION */}
+                            {/* 2. BESPOKE VISUAL ILLUSTRATION FOR THIS EXACT TERM */}
+                            <TermIllustration termId={term.id} lang={lang} />
+
+                            {/* 3. ESSENCE / PLAIN-LANGUAGE EXPLANATION */}
                             <div className="rounded-xl bg-[#ECFDF5] border border-[#0B7A53]/25 p-3 space-y-1">
                               <div className="text-[10.5px] font-extrabold uppercase tracking-wide text-[#065F46]">
                                 {lang === 'ru'
