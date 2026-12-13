@@ -37,6 +37,7 @@ import {
   PeopleAndTermsHub,
   ScientistDetailCard,
   ScientistPortrait,
+  TermOriginBanner,
 } from './PeopleAndTermsHub';
 
 export type LectureStepId = 1 | 2 | 3 | 4;
@@ -125,11 +126,15 @@ export function LecturesView({
     () =>
       (activeStory?.scientistIds ?? [])
         .map((id) => SCIENTIST_BY_ID[id])
-        .filter((s): s is ScientistProfile => Boolean(s)),
+        .filter((s): s is ScientistProfile => Boolean(s))
+        .sort((a, b) => a.chronologyYear - b.chronologyYear),
     [activeStory],
   );
   const deepTerms = useMemo(
-    () => DEEP_TERMS_BY_LECTURE[activeLecture.id] ?? [],
+    () =>
+      [...(DEEP_TERMS_BY_LECTURE[activeLecture.id] ?? [])].sort(
+        (a, b) => a.originSortYear - b.originSortYear,
+      ),
     [activeLecture.id],
   );
   const lectureQuestions = useMemo(
@@ -366,8 +371,8 @@ export function LecturesView({
               </div>
               <div className="text-[10.5px] font-semibold text-[#4A5F57] truncate">
                 {lang === 'ru'
-                  ? `${COURSE_SCIENTISTS.length} учёных с фото · ${totalDeepTerms} терминов`
-                  : `${COURSE_SCIENTISTS.length} ғалым суретімен · ${totalDeepTerms} термин`}
+                  ? `${COURSE_SCIENTISTS.length} учёных (карта) · ${totalDeepTerms} терминов`
+                  : `${COURSE_SCIENTISTS.length} тұлға (карта) · ${totalDeepTerms} термин`}
               </div>
             </div>
           </div>
@@ -984,8 +989,8 @@ export function LecturesView({
                             </h2>
                             <p className="text-[11.5px] text-[#4A5F57]">
                               {lang === 'ru'
-                                ? `Изучено в этой лекции: ${viewedCountInLecture} из ${deepTerms.length}`
-                                : `Қаралғаны: ${viewedCountInLecture} / ${deepTerms.length} — көз шаршамауы үшін 1-ден ашылады`}
+                                ? `По хронологии появления (${viewedCountInLecture}/${deepTerms.length}) — сначала автор и год, затем суть`
+                                : `Хронология ретімен (${viewedCountInLecture}/${deepTerms.length}) — алдымен кім/қашан ұсынды, сосын мәні`}
                             </p>
                           </div>
                           <button
@@ -1030,9 +1035,9 @@ export function LecturesView({
                                     }`}
                                   >
                                     <span className="font-mono text-[10px] opacity-80">
-                                      {idx + 1}.
+                                      {lang === 'ru' ? t.originYearRu : t.originYearKz}
                                     </span>
-                                    <span className="max-w-[165px] truncate">{shortLabel}</span>
+                                    <span className="max-w-[155px] truncate">{shortLabel}</span>
                                     {!active && seen && (
                                       <Check className="w-3 h-3 text-emerald-600 shrink-0" />
                                     )}
@@ -1065,11 +1070,19 @@ export function LecturesView({
                                   </span>
                                 </div>
 
+                                {/* 1. WHO & WHEN FIRST — BEFORE THE ESSENCE! */}
+                                <TermOriginBanner
+                                  term={currentTerm}
+                                  lang={lang}
+                                  dualHelper={dualHelper}
+                                  onOpenScientist={(sid) => openPeopleTermsHub('people', 'all', sid)}
+                                />
+
                                 <div className="rounded-xl bg-[#ECFDF5] border border-[#0B7A53]/25 p-3.5 space-y-1.5">
                                   <div className="text-[11px] font-extrabold uppercase tracking-wide text-[#065F46]">
                                     {lang === 'ru'
-                                      ? 'Простыми словами (понятно и по делу)'
-                                      : 'Қарапайым тілмен (түсінікті түсіндірме)'}
+                                      ? 'Суть термина простыми словами'
+                                      : 'Терминнің мәні (қарапайым тілмен)'}
                                   </div>
                                   <p className="text-[13.5px] sm:text-sm font-medium text-[#0F241D] leading-relaxed">
                                     {lang === 'ru' ? currentTerm.simpleRu : currentTerm.simpleKz}
@@ -1175,6 +1188,12 @@ export function LecturesView({
                                     {lang === 'ru' ? term.tagRu : term.tagKz}
                                   </span>
                                 </div>
+                                <TermOriginBanner
+                                  term={term}
+                                  lang={lang}
+                                  dualHelper={dualHelper}
+                                  onOpenScientist={(sid) => openPeopleTermsHub('people', 'all', sid)}
+                                />
                                 <p className="text-xs sm:text-[13px] font-medium text-[#065F46] bg-[#ECFDF5] rounded-lg px-3 py-2 leading-relaxed">
                                   {lang === 'ru' ? term.simpleRu : term.simpleKz}
                                 </p>

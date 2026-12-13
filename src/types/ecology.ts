@@ -21,12 +21,20 @@ export interface TermPair {
   meaningKz: string;
 }
 
+export type HistoricalEraId = 'antiquity' | 'foundations' | 'classical' | 'modern';
+
 export interface DeepTerm {
   id: string;
   termKz: string;
   termRu: string;
   tagKz: string;
   tagRu: string;
+  originSortYear: number;
+  originYearKz: string;
+  originYearRu: string;
+  originWhoKz: string;
+  originWhoRu: string;
+  scientistId?: string;
   officialKz: string;
   officialRu: string;
   simpleKz: string;
@@ -45,6 +53,8 @@ export interface ScientistProfile {
   countryRoleKz: string;
   countryRoleRu: string;
   portraitSrc: string;
+  chronologyYear: number;
+  eraId: HistoricalEraId;
   keyYear: string;
   keyBadgeKz: string;
   keyBadgeRu: string;

@@ -255,6 +255,12 @@ test('deep term breakdowns cover all 15 lectures with 5+ bilingual plain-languag
       assert.ok(!seenIds.has(t.id), `Duplicate deep term id: ${t.id}`);
       seenIds.add(t.id);
       assert.ok(t.termKz.trim().length > 2 && t.termRu.trim().length > 2);
+      assert.ok(Number.isFinite(t.originSortYear), `Invalid originSortYear for ${t.id}`);
+      assert.ok(t.originYearKz.trim().length >= 4 && t.originYearRu.trim().length >= 4, `Missing origin year for ${t.id}`);
+      assert.ok(t.originWhoKz.trim().length > 10 && t.originWhoRu.trim().length > 10, `Missing origin author/source for ${t.id}`);
+      if (t.scientistId) {
+        assert.ok(SCIENTIST_BY_ID[t.scientistId], `Unknown scientistId ${t.scientistId} in term ${t.id}`);
+      }
       assert.ok(t.officialKz.trim().length > 15 && t.officialRu.trim().length > 15);
       assert.ok(t.simpleKz.trim().length > 15 && t.simpleRu.trim().length > 15);
       assert.ok(t.exampleKz.trim().length > 10 && t.exampleRu.trim().length > 10);
@@ -304,11 +310,18 @@ test('resolveInitialLectureId starts at Lecture 1 for fresh accounts and advance
 });
 
 test('scientist profiles and rich lecture stories cover all 15 lectures with verified local portraits', () => {
-  assert.ok(COURSE_SCIENTISTS.length >= 20);
+  assert.equal(COURSE_SCIENTISTS.length, 36);
   const seen = new Set<string>();
+  let prevYear = -Infinity;
+  let portraitCount = 0;
   for (const s of COURSE_SCIENTISTS) {
     assert.ok(!seen.has(s.id), `Duplicate scientist id: ${s.id}`);
     seen.add(s.id);
+    assert.ok(
+      s.chronologyYear >= prevYear,
+      `COURSE_SCIENTISTS not sorted chronologically at ${s.id} (${s.chronologyYear} < ${prevYear})`,
+    );
+    prevYear = s.chronologyYear;
     assert.ok(s.nameKz.trim().length > 2 && s.nameRu.trim().length > 2);
     assert.ok(s.bioKz.trim().length > 30 && s.bioRu.trim().length > 30);
     assert.ok(s.contributionKz.trim().length > 30 && s.contributionRu.trim().length > 30);
@@ -318,8 +331,10 @@ test('scientist profiles and rich lecture stories cover all 15 lectures with ver
     if (s.portraitSrc) {
       const localPath = path.resolve(process.cwd(), s.portraitSrc.replace(/^\.\//, ''));
       assert.ok(fs.existsSync(localPath), `Missing portrait asset on disk: ${localPath}`);
+      portraitCount++;
     }
   }
+  assert.equal(portraitCount, 34, `Expected 34 verified scientist portraits on disk, got ${portraitCount}`);
 
   for (let lecId = 1; lecId <= 15; lecId++) {
     const story = LECTURE_RICH_STORIES[lecId];

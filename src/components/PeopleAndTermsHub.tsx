@@ -3,9 +3,12 @@ import { AnimatePresence, motion } from 'framer-motion';
 import {
   ArrowRight,
   BookOpen,
+  Calendar,
   ChevronLeft,
   ChevronRight,
   GraduationCap,
+  History,
+  LayoutGrid,
   Lightbulb,
   Search,
   Sparkles,
@@ -14,16 +17,21 @@ import {
   X,
 } from 'lucide-react';
 import { LECTURES } from '../data/lectures';
-import { COURSE_SCIENTISTS } from '../data/scientists';
+import { COURSE_SCIENTISTS, HISTORICAL_ERAS, SCIENTIST_BY_ID } from '../data/scientists';
 import { DEEP_TERMS_BY_LECTURE } from '../data/termDetails';
-import type { ScientistProfile, StudyLang } from '../types/ecology';
+import type { DeepTerm, HistoricalEraId, ScientistProfile, StudyLang } from '../types/ecology';
 
 interface PortraitImageProps {
   scientist: ScientistProfile;
   className?: string;
+  compact?: boolean;
 }
 
-export function ScientistPortrait({ scientist, className = '' }: PortraitImageProps) {
+export function ScientistPortrait({
+  scientist,
+  className = '',
+  compact = false,
+}: PortraitImageProps) {
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
@@ -41,8 +49,16 @@ export function ScientistPortrait({ scientist, className = '' }: PortraitImagePr
       <div
         className={`flex flex-col items-center justify-center bg-gradient-to-br from-[#0F241D] via-[#173A2E] to-[#0B7A53] text-white select-none ${className}`}
       >
-        <div className="flex h-16 w-16 items-center justify-center rounded-full border border-emerald-200/35 bg-white/10 shadow-inner">
-          <span className="font-serif text-2xl font-black tracking-wide text-emerald-50">
+        <div
+          className={`flex items-center justify-center rounded-full border border-emerald-200/35 bg-white/10 shadow-inner ${
+            compact ? 'h-8 w-8' : 'h-14 w-14'
+          }`}
+        >
+          <span
+            className={`font-serif font-black tracking-wide text-emerald-50 ${
+              compact ? 'text-xs' : 'text-xl'
+            }`}
+          >
             {initials}
           </span>
         </div>
@@ -58,6 +74,73 @@ export function ScientistPortrait({ scientist, className = '' }: PortraitImagePr
       onError={() => setFailed(true)}
       className={`object-cover object-top bg-[#EDF2F0] ${className}`}
     />
+  );
+}
+
+interface TermOriginBannerProps {
+  term: DeepTerm;
+  lang: StudyLang;
+  dualHelper?: boolean;
+  onOpenScientist?: (scientistId: string) => void;
+}
+
+/**
+ * Always placed FIRST at the very top of every term explanation so students see
+ * WHEN the term appeared and WHO proposed it BEFORE reading its meaning.
+ */
+export function TermOriginBanner({
+  term,
+  lang,
+  dualHelper = false,
+  onOpenScientist,
+}: TermOriginBannerProps) {
+  const linkedScientist = term.scientistId ? SCIENTIST_BY_ID[term.scientistId] : undefined;
+
+  return (
+    <div className="rounded-xl border border-[#0369A1]/25 bg-gradient-to-r from-[#F0F9FF] via-white to-[#ECFDF5] p-3 sm:p-3.5 space-y-2">
+      <div className="flex flex-wrap items-center justify-between gap-1.5">
+        <div className="flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wide text-[#0369A1]">
+          <History className="w-3.5 h-3.5 shrink-0" />
+          <span>
+            {lang === 'ru' ? 'Кто и когда предложил' : 'Кім және қашан ұсынды?'}
+          </span>
+        </div>
+        <span className="inline-flex items-center gap-1 rounded-full bg-[#0F241D] text-white px-2.5 py-0.5 font-mono text-[10.5px] font-extrabold">
+          <Calendar className="w-3 h-3 text-emerald-300 shrink-0" />
+          <span>{lang === 'ru' ? term.originYearRu : term.originYearKz}</span>
+        </span>
+      </div>
+
+      <div className="flex items-start gap-2.5">
+        {linkedScientist && (
+          <div className="h-10 w-10 rounded-full overflow-hidden border-2 border-[#0B7A53]/30 shrink-0 bg-[#EDF2F0]">
+            <ScientistPortrait scientist={linkedScientist} compact className="h-full w-full" />
+          </div>
+        )}
+        <div className="flex-1 min-w-0 space-y-1">
+          <p className="text-xs sm:text-[13px] font-bold text-[#0F241D] leading-snug">
+            {lang === 'ru' ? term.originWhoRu : term.originWhoKz}
+          </p>
+          {dualHelper && (
+            <p className="text-[11px] text-[#4A5F57] leading-snug">{term.originWhoRu}</p>
+          )}
+          {linkedScientist && onOpenScientist && (
+            <button
+              type="button"
+              onClick={() => onOpenScientist(linkedScientist.id)}
+              className="inline-flex items-center gap-1 rounded-lg bg-[#0B7A53]/10 hover:bg-[#0B7A53]/20 border border-[#0B7A53]/25 px-2.5 py-1 text-[11px] font-extrabold text-[#065F46] transition-colors cursor-pointer"
+            >
+              <span>
+                {lang === 'ru'
+                  ? `Биография: ${linkedScientist.nameRu}`
+                  : `Өмірбаяны: ${linkedScientist.nameKz}`}
+              </span>
+              <ArrowRight className="w-3 h-3 shrink-0" />
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -178,7 +261,7 @@ export function ScientistDetailCard({
         </div>
       </div>
 
-      {/* Optional Prev/Next Flipper */}
+      {/* Optional Prev/Next Chronological Flipper */}
       {(onPrev || onNext) && (
         <div className="flex items-center justify-between gap-2 pt-1">
           <button
@@ -234,6 +317,8 @@ export function PeopleAndTermsHub({
   onSelectLecture,
 }: PeopleAndTermsHubProps) {
   const [activeTab, setActiveTab] = useState<'people' | 'terms'>(initialTab);
+  const [peopleView, setPeopleView] = useState<'timeline' | 'grid'>('timeline');
+  const [termsSort, setTermsSort] = useState<'chronology' | 'lecture'>('chronology');
   const [lectureFilter, setLectureFilter] = useState<number | 'all'>(initialLectureFilter);
   const [query, setQuery] = useState('');
   const [selectedPersonId, setSelectedPersonId] = useState<string | null>(initialScientistId);
@@ -244,7 +329,7 @@ export function PeopleAndTermsHub({
 
   useEffect(() => {
     scrollBodyRef.current?.scrollTo({ top: 0, behavior: 'auto' });
-  }, [selectedPersonId, activeTab, lectureFilter]);
+  }, [selectedPersonId, activeTab, lectureFilter, peopleView, termsSort]);
 
   useEffect(() => {
     if (open) {
@@ -264,22 +349,37 @@ export function PeopleAndTermsHub({
     return () => window.removeEventListener('keydown', onKey);
   }, [open, onClose]);
 
+  // Scientists strictly sorted in chronological order
   const filteredScientists = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return COURSE_SCIENTISTS.filter((s) => {
-      if (lectureFilter !== 'all' && !s.lectureIds.includes(lectureFilter)) return false;
-      if (!q) return true;
-      return (
-        s.nameKz.toLowerCase().includes(q) ||
-        s.nameRu.toLowerCase().includes(q) ||
-        s.keyYear.toLowerCase().includes(q) ||
-        s.keyBadgeKz.toLowerCase().includes(q) ||
-        s.keyBadgeRu.toLowerCase().includes(q) ||
-        s.contributionKz.toLowerCase().includes(q) ||
-        s.contributionRu.toLowerCase().includes(q)
-      );
-    });
+    return [...COURSE_SCIENTISTS]
+      .sort((a, b) => a.chronologyYear - b.chronologyYear)
+      .filter((s) => {
+        if (lectureFilter !== 'all' && !s.lectureIds.includes(lectureFilter)) return false;
+        if (!q) return true;
+        return (
+          s.nameKz.toLowerCase().includes(q) ||
+          s.nameRu.toLowerCase().includes(q) ||
+          s.keyYear.toLowerCase().includes(q) ||
+          s.keyBadgeKz.toLowerCase().includes(q) ||
+          s.keyBadgeRu.toLowerCase().includes(q) ||
+          s.contributionKz.toLowerCase().includes(q) ||
+          s.contributionRu.toLowerCase().includes(q)
+        );
+      });
   }, [lectureFilter, query]);
+
+  const scientistsByEra = useMemo(() => {
+    const map = new Map<HistoricalEraId, ScientistProfile[]>();
+    for (const era of HISTORICAL_ERAS) map.set(era.id, []);
+    for (const s of filteredScientists) {
+      map.get(s.eraId)?.push(s);
+    }
+    return HISTORICAL_ERAS.map((era) => ({
+      era,
+      items: map.get(era.id) ?? [],
+    })).filter((g) => g.items.length > 0);
+  }, [filteredScientists]);
 
   const allTermsFlat = useMemo(() => {
     const list: Array<{
@@ -287,7 +387,7 @@ export function PeopleAndTermsHub({
       lectureTitleKz: string;
       lectureTitleRu: string;
       illustrationSrc: string;
-      term: (typeof DEEP_TERMS_BY_LECTURE)[number][number];
+      term: DeepTerm;
     }> = [];
     for (const lec of LECTURES) {
       for (const term of DEEP_TERMS_BY_LECTURE[lec.id] ?? []) {
@@ -305,25 +405,50 @@ export function PeopleAndTermsHub({
 
   const filteredTerms = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return allTermsFlat.filter((item) => {
+    const list = allTermsFlat.filter((item) => {
       if (lectureFilter !== 'all' && item.lectureId !== lectureFilter) return false;
       if (!q) return true;
       const t = item.term;
       return (
         t.termKz.toLowerCase().includes(q) ||
         t.termRu.toLowerCase().includes(q) ||
+        t.originYearKz.toLowerCase().includes(q) ||
+        t.originYearRu.toLowerCase().includes(q) ||
+        t.originWhoKz.toLowerCase().includes(q) ||
+        t.originWhoRu.toLowerCase().includes(q) ||
         t.simpleKz.toLowerCase().includes(q) ||
         t.simpleRu.toLowerCase().includes(q) ||
         t.officialKz.toLowerCase().includes(q) ||
         t.officialRu.toLowerCase().includes(q)
       );
     });
-  }, [allTermsFlat, lectureFilter, query]);
+    if (termsSort === 'chronology') {
+      return [...list].sort(
+        (a, b) =>
+          a.term.originSortYear - b.term.originSortYear || a.lectureId - b.lectureId,
+      );
+    }
+    return list;
+  }, [allTermsFlat, lectureFilter, query, termsSort]);
 
   const activePersonIdx = selectedPersonId
     ? filteredScientists.findIndex((s) => s.id === selectedPersonId)
     : -1;
   const activePerson = activePersonIdx >= 0 ? filteredScientists[activePersonIdx] : null;
+
+  const jumpToScientist = (scientistId: string) => {
+    setQuery('');
+    setLectureFilter('all');
+    setActiveTab('people');
+    setSelectedPersonId(scientistId);
+  };
+
+  const scrollToEra = (eraId: HistoricalEraId) => {
+    const el = scrollBodyRef.current?.querySelector(`[data-era="${eraId}"]`);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
 
   if (!open) return null;
 
@@ -344,16 +469,18 @@ export function PeopleAndTermsHub({
         className="w-full max-w-4xl h-[92dvh] sm:h-[88dvh] flex flex-col rounded-t-3xl sm:rounded-3xl bg-white border border-[#DCE5E0] shadow-2xl overflow-hidden"
       >
         {/* Top Sticky Header */}
-        <div className="p-4 sm:p-5 border-b border-[#DCE5E0] bg-gradient-to-b from-[#F5FBF8] to-white space-y-3 shrink-0">
+        <div className="p-3.5 sm:p-5 border-b border-[#DCE5E0] bg-gradient-to-b from-[#F5FBF8] to-white space-y-2.5 sm:space-y-3 shrink-0">
           <div className="flex items-start justify-between gap-3">
-            <div>
+            <div className="min-w-0">
               <h2 className="text-base sm:text-xl font-black text-[#0F241D] leading-tight">
-                {lang === 'ru' ? 'Личности и термины курса' : 'Тұлғалар мен терминдер анықтамалығы'}
-              </h2>
-              <p className="text-[11.5px] sm:text-xs text-[#4A5F57] mt-0.5">
                 {lang === 'ru'
-                  ? '21 учёный с портретами и 84 термина простыми словами с примерами'
-                  : '21 ғалымның суреті мен өмірбаяны және 84 терминнің түсінікті талдауы'}
+                  ? 'Хронология личностей и терминов'
+                  : 'Тұлғалар мен терминдер хронологиясы'}
+              </h2>
+              <p className="text-[11px] sm:text-xs text-[#4A5F57] mt-0.5">
+                {lang === 'ru'
+                  ? `Все ${COURSE_SCIENTISTS.length} учёных курса на карте времени · ${allTermsFlat.length} терминов по истории появления`
+                  : `Курстағы барлық ${COURSE_SCIENTISTS.length} ғалым хронология картасында · ${allTermsFlat.length} термин шығу ретімен`}
               </p>
             </div>
             <button
@@ -419,8 +546,8 @@ export function PeopleAndTermsHub({
                       ? 'Поиск учёного, года или открытия...'
                       : 'Ғалым, жыл немесе жаңалық іздеу...'
                     : lang === 'ru'
-                      ? 'Поиск термина или объяснения...'
-                      : 'Термин немесе түсіндірме іздеу...'
+                      ? 'Поиск термина, автора или года...'
+                      : 'Термин, автор немесе жыл іздеу...'
                 }
                 className="w-full rounded-xl border border-[#DCE5E0] bg-white pl-9 pr-3 py-2 text-xs text-[#0F241D] focus:border-[#0B7A53] focus:outline-none"
               />
@@ -429,7 +556,10 @@ export function PeopleAndTermsHub({
             <div className="flex items-center gap-1 overflow-x-auto no-scrollbar pb-0.5">
               <button
                 type="button"
-                onClick={() => setLectureFilter('all')}
+                onClick={() => {
+                  setLectureFilter('all');
+                  setSelectedPersonId(null);
+                }}
                 className={`shrink-0 rounded-lg border px-2.5 py-1.5 text-[11px] font-bold cursor-pointer ${
                   lectureFilter === 'all'
                     ? 'border-[#0B7A53] bg-[#0B7A53] text-white'
@@ -459,10 +589,96 @@ export function PeopleAndTermsHub({
               )}
             </div>
           </div>
+
+          {/* Sub-controls: Era quick jump + Timeline/Grid OR Chronology/Lecture sort */}
+          {activeTab === 'people' && !activePerson && (
+            <div className="flex items-center justify-between gap-2 pt-0.5">
+              <div className="flex items-center gap-1 overflow-x-auto no-scrollbar min-w-0">
+                {peopleView === 'timeline' &&
+                  scientistsByEra.map(({ era, items }) => (
+                    <button
+                      key={era.id}
+                      type="button"
+                      onClick={() => scrollToEra(era.id)}
+                      className="shrink-0 inline-flex items-center gap-1 rounded-full bg-[#ECFDF5] hover:bg-[#D1FAE5] border border-[#0B7A53]/25 px-2.5 py-1 text-[10.5px] font-bold text-[#065F46] cursor-pointer"
+                    >
+                      <span>{lang === 'ru' ? era.spanRu : era.spanKz}</span>
+                      <span className="font-mono text-[9.5px] opacity-75">({items.length})</span>
+                    </button>
+                  ))}
+              </div>
+              <div className="inline-flex rounded-lg border border-[#DCE5E0] bg-[#F7F9F8] p-0.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setPeopleView('timeline')}
+                  className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-[10.5px] font-extrabold cursor-pointer ${
+                    peopleView === 'timeline'
+                      ? 'bg-white text-[#0B7A53] shadow-2xs'
+                      : 'text-[#4A5F57]'
+                  }`}
+                >
+                  <History className="w-3 h-3" />
+                  <span>{lang === 'ru' ? 'Карта' : 'Карта'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPeopleView('grid')}
+                  className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-[10.5px] font-extrabold cursor-pointer ${
+                    peopleView === 'grid'
+                      ? 'bg-white text-[#0B7A53] shadow-2xs'
+                      : 'text-[#4A5F57]'
+                  }`}
+                >
+                  <LayoutGrid className="w-3 h-3" />
+                  <span>{lang === 'ru' ? 'Сетка' : 'Тор'}</span>
+                </button>
+              </div>
+            </div>
+          )}
+
+          {activeTab === 'terms' && (
+            <div className="flex items-center justify-between gap-2 pt-0.5">
+              <div className="text-[11px] font-bold text-[#4A5F57] truncate">
+                {termsSort === 'chronology'
+                  ? lang === 'ru'
+                    ? 'От 1760 к 2015 г. · сначала автор и год, затем суть'
+                    : '1760 → 2015 ж. · алдымен кім/қашан ұсынды, сосын мәні'
+                  : lang === 'ru'
+                    ? 'Сгруппировано по лекциям #1–#15'
+                    : '#1–#15 дәрістер ретімен'}
+              </div>
+              <div className="inline-flex rounded-lg border border-[#DCE5E0] bg-[#F7F9F8] p-0.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setTermsSort('chronology')}
+                  className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-[10.5px] font-extrabold cursor-pointer ${
+                    termsSort === 'chronology'
+                      ? 'bg-white text-[#0B7A53] shadow-2xs'
+                      : 'text-[#4A5F57]'
+                  }`}
+                >
+                  <History className="w-3 h-3" />
+                  <span>{lang === 'ru' ? 'По годам' : 'Хронология'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTermsSort('lecture')}
+                  className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-[10.5px] font-extrabold cursor-pointer ${
+                    termsSort === 'lecture'
+                      ? 'bg-white text-[#0B7A53] shadow-2xs'
+                      : 'text-[#4A5F57]'
+                  }`}
+                >
+                  <BookOpen className="w-3 h-3" />
+                  <span>{lang === 'ru' ? 'Лекции' : 'Дәріс'}</span>
+                </button>
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Scrollable Body */}
-        <div ref={scrollBodyRef} className="flex-1 overflow-y-auto p-4 sm:p-5">
+        <div ref={scrollBodyRef} className="flex-1 overflow-y-auto p-3.5 sm:p-5">
           {activeTab === 'people' ? (
             activePerson ? (
               <div className="space-y-3">
@@ -472,7 +688,9 @@ export function PeopleAndTermsHub({
                   className="inline-flex items-center gap-1.5 rounded-xl border border-[#DCE5E0] bg-[#F7F9F8] hover:bg-[#EDF2F0] px-3 py-1.5 text-xs font-bold text-[#355246] cursor-pointer"
                 >
                   <ChevronLeft className="w-4 h-4" />
-                  <span>{lang === 'ru' ? 'Ко всем учёным' : 'Барлық тұлғаларға оралу'}</span>
+                  <span>
+                    {lang === 'ru' ? 'Назад к карте времени' : 'Хронология картасына оралу'}
+                  </span>
                 </button>
 
                 <ScientistDetailCard
@@ -500,7 +718,95 @@ export function PeopleAndTermsHub({
               <div className="py-12 text-center text-sm text-[#64748B]">
                 {lang === 'ru' ? 'По запросу никто не найден' : 'Іздеу бойынша тұлға табылмады'}
               </div>
+            ) : peopleView === 'timeline' ? (
+              /* CHRONOLOGICAL TIMELINE MAP */
+              <div className="space-y-6">
+                {scientistsByEra.map(({ era, items }) => (
+                  <section key={era.id} data-era={era.id} className="space-y-3 scroll-mt-2">
+                    {/* Era Milestone Banner */}
+                    <div className="rounded-2xl border border-[#0B7A53]/25 bg-gradient-to-r from-[#0F241D] via-[#15352A] to-[#0B7A53] px-4 py-3 text-white shadow-xs">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-0.5 font-mono text-[10.5px] font-extrabold text-emerald-200">
+                          <Calendar className="w-3 h-3" />
+                          <span>{lang === 'ru' ? era.spanRu : era.spanKz}</span>
+                        </span>
+                        <span className="rounded-full bg-emerald-400/20 border border-emerald-300/30 px-2 py-0.5 font-mono text-[10px] font-bold text-emerald-100">
+                          {items.length} {lang === 'ru' ? 'учёных' : 'тұлға'}
+                        </span>
+                      </div>
+                      <h3 className="text-sm sm:text-base font-black leading-snug mt-1.5">
+                        {lang === 'ru' ? era.titleRu : era.titleKz}
+                      </h3>
+                      <p className="text-[11.5px] text-emerald-100/85 leading-snug mt-0.5">
+                        {lang === 'ru' ? era.summaryRu : era.summaryKz}
+                      </p>
+                    </div>
+
+                    {/* Vertical Timeline Spine */}
+                    <div className="relative ml-2.5 sm:ml-4 border-l-2 border-[#0B7A53]/30 pl-4 sm:pl-5 space-y-2.5">
+                      {items.map((person) => {
+                        const globalIdx =
+                          filteredScientists.findIndex((x) => x.id === person.id) + 1;
+                        return (
+                          <button
+                            key={person.id}
+                            type="button"
+                            onClick={() => setSelectedPersonId(person.id)}
+                            className="group relative w-full rounded-2xl border border-[#DCE5E0] bg-[#FAFDFB] hover:bg-white hover:border-[#0B7A53] hover:shadow-sm p-2.5 sm:p-3 text-left transition-all flex items-center gap-3 cursor-pointer"
+                          >
+                            {/* Timeline Node Dot */}
+                            <span
+                              aria-hidden="true"
+                              className="absolute -left-[23px] sm:-left-[27px] top-1/2 -translate-y-1/2 h-3.5 w-3.5 rounded-full border-2 border-white bg-[#0B7A53] shadow-xs group-hover:scale-125 transition-transform"
+                            />
+
+                            {/* Verified Portrait */}
+                            <div className="w-14 h-[68px] sm:w-16 sm:h-[78px] rounded-xl overflow-hidden border border-[#DCE5E0] shrink-0 bg-[#EDF2F0]">
+                              <ScientistPortrait
+                                scientist={person}
+                                compact
+                                className="w-full h-full group-hover:scale-105 transition-transform duration-300"
+                              />
+                            </div>
+
+                            {/* Chronological Card Text */}
+                            <div className="flex-1 min-w-0 space-y-1">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span className="rounded-md bg-[#0B7A53] text-white px-2 py-0.5 font-mono text-[10.5px] font-extrabold">
+                                  {person.keyYear}
+                                </span>
+                                <span className="font-mono text-[10px] font-bold text-[#64748B]">
+                                  #{globalIdx}
+                                </span>
+                                {person.lectureIds.map((lecId) => (
+                                  <span
+                                    key={lecId}
+                                    className="rounded-md bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 font-mono text-[9.5px] font-extrabold text-[#065F46]"
+                                  >
+                                    {lang === 'ru' ? `Л${lecId}` : `${lecId}-дәріс`}
+                                  </span>
+                                ))}
+                              </div>
+
+                              <div className="text-[13.5px] sm:text-sm font-black text-[#0F241D] leading-snug group-hover:text-[#0B7A53] transition-colors truncate">
+                                {lang === 'ru' ? person.nameRu : person.nameKz}
+                              </div>
+
+                              <div className="text-[11px] font-medium text-[#4A5F57] leading-snug line-clamp-2">
+                                {lang === 'ru' ? person.keyBadgeRu : person.keyBadgeKz}
+                              </div>
+                            </div>
+
+                            <ChevronRight className="w-4 h-4 text-[#0B7A53] shrink-0 opacity-65 group-hover:translate-x-0.5 transition-transform" />
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </section>
+                ))}
+              </div>
             ) : (
+              /* COMPACT GRID VIEW (Still strictly chronological!) */
               <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
                 {filteredScientists.map((person) => (
                   <button
@@ -538,111 +844,150 @@ export function PeopleAndTermsHub({
               {lang === 'ru' ? 'Термины не найдены' : 'Терминдер табылмады'}
             </div>
           ) : (
-            <div className="space-y-3">
+            /* TERMS SECTION: CHRONOLOGICAL TIMELINE + WHO & WHEN FIRST */
+            <div
+              className={
+                termsSort === 'chronology'
+                  ? 'relative ml-2 sm:ml-3 border-l-2 border-[#0369A1]/25 pl-3.5 sm:pl-4 space-y-3'
+                  : 'space-y-3'
+              }
+            >
               {filteredTerms.map(({ lectureId, illustrationSrc, term }) => {
                 const isExpanded = expandedTermId === term.id;
                 return (
                   <div
                     key={term.id}
-                    className="rounded-2xl border border-[#DCE5E0] bg-[#FAFDFB] overflow-hidden"
+                    className="relative rounded-2xl border border-[#DCE5E0] bg-[#FAFDFB] overflow-hidden"
                   >
+                    {termsSort === 'chronology' && (
+                      <span
+                        aria-hidden="true"
+                        className="absolute -left-[21px] sm:-left-[23px] top-6 h-3 w-3 rounded-full border-2 border-white bg-[#0369A1] shadow-2xs"
+                      />
+                    )}
                     <button
                       type="button"
                       onClick={() => setExpandedTermId(isExpanded ? null : term.id)}
-                      className="w-full p-3.5 text-left flex items-center gap-3 hover:bg-white transition-colors cursor-pointer"
+                      className="w-full p-3 sm:p-3.5 text-left flex items-start gap-3 hover:bg-white transition-colors cursor-pointer"
                     >
                       <img
                         src={illustrationSrc}
                         alt=""
                         loading="lazy"
-                        className="w-14 h-14 rounded-xl object-cover border border-[#DCE5E0] shrink-0 bg-[#EDF2F0]"
+                        className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl object-cover border border-[#DCE5E0] shrink-0 bg-[#EDF2F0] mt-0.5"
                       />
                       <div className="flex-1 min-w-0 space-y-1">
+                        {/* Year & Lecture FIRST */}
                         <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="rounded-md bg-[#0F241D] text-white px-2 py-0.5 font-mono text-[10px] font-extrabold">
+                            {lang === 'ru' ? term.originYearRu : term.originYearKz}
+                          </span>
                           <span className="rounded-md bg-[#0B7A53]/12 px-1.5 py-0.5 font-mono text-[10px] font-extrabold text-[#065F46]">
                             {lang === 'ru' ? `Лекция ${lectureId}` : `${lectureId}-дәріс`}
                           </span>
-                          <span className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-[#4A5F57]">
+                          <span className="rounded-md bg-white border border-[#DCE5E0] px-1.5 py-0.5 text-[10px] font-bold text-[#4A5F57]">
                             {lang === 'ru' ? term.tagRu : term.tagKz}
                           </span>
                         </div>
-                        <div className="text-xs sm:text-sm font-black text-[#0F241D] leading-snug">
+
+                        <div className="text-[13px] sm:text-sm font-black text-[#0F241D] leading-snug">
                           {lang === 'ru' ? term.termRu : term.termKz}
                         </div>
-                        {!isExpanded && (
-                          <div className="text-[11.5px] text-[#4A5F57] line-clamp-1">
-                            {lang === 'ru' ? term.simpleRu : term.simpleKz}
-                          </div>
-                        )}
+
+                        {/* WHO & WHEN preview line BEFORE meaning */}
+                        <div className="text-[11px] font-bold text-[#0369A1] leading-snug line-clamp-1">
+                          {lang === 'ru' ? 'Автор / источник: ' : 'Кім ұсынды: '}
+                          <span className="font-semibold text-[#1E3A31]">
+                            {lang === 'ru' ? term.originWhoRu : term.originWhoKz}
+                          </span>
+                        </div>
+
+                        <div className="text-[11.5px] text-[#4A5F57] line-clamp-1">
+                          {lang === 'ru' ? term.simpleRu : term.simpleKz}
+                        </div>
                       </div>
                       <ChevronRight
-                        className={`w-4 h-4 text-[#0B7A53] shrink-0 transition-transform ${
+                        className={`w-4 h-4 text-[#0B7A53] shrink-0 mt-1 transition-transform ${
                           isExpanded ? 'rotate-90' : ''
                         }`}
                       />
                     </button>
 
-                    <AnimatePresence>
+                    <AnimatePresence initial={false}>
                       {isExpanded && (
                         <motion.div
-                          initial={{ opacity: 0, height: 0 }}
-                          animate={{ opacity: 1, height: 'auto' }}
-                          exit={{ opacity: 0, height: 0 }}
-                          transition={{ duration: 0.16 }}
-                          className="overflow-hidden border-t border-[#DCE5E0] bg-white p-3.5 sm:p-4 space-y-2.5"
+                          initial={{ height: 0, opacity: 0 }}
+                          animate={{ height: 'auto', opacity: 1 }}
+                          exit={{ height: 0, opacity: 0 }}
+                          transition={{ duration: 0.18 }}
+                          className="overflow-hidden border-t border-[#DCE5E0] bg-white"
                         >
-                          <div className="rounded-xl bg-[#ECFDF5] border border-[#0B7A53]/20 p-3 space-y-1">
-                            <div className="text-[10.5px] font-extrabold uppercase text-[#065F46]">
-                              {lang === 'ru' ? 'Понятное объяснение' : 'Қарапайым түсіндірме'}
-                            </div>
-                            <p className="text-xs sm:text-[13.5px] font-medium text-[#0F241D] leading-relaxed">
-                              {lang === 'ru' ? term.simpleRu : term.simpleKz}
-                            </p>
-                            {dualHelper && (
-                              <p className="text-[11.5px] text-[#355246] border-t border-[#0B7A53]/15 pt-1">
-                                {term.simpleRu}
-                              </p>
-                            )}
-                          </div>
+                          <div className="p-3.5 sm:p-4 space-y-3">
+                            {/* 1. WHO & WHEN FIRST — BEFORE THE ESSENCE! */}
+                            <TermOriginBanner
+                              term={term}
+                              lang={lang}
+                              dualHelper={dualHelper}
+                              onOpenScientist={jumpToScientist}
+                            />
 
-                          <div className="rounded-xl bg-[#FAFDFB] border border-[#DCE5E0] p-3 text-xs text-[#355246] leading-relaxed">
-                            <strong className="text-[#0F241D]">
-                              {lang === 'ru' ? 'Официально: ' : 'Ресми анықтама: '}
-                            </strong>
-                            {lang === 'ru' ? term.officialRu : term.officialKz}
-                          </div>
-
-                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                            <div className="rounded-xl bg-sky-50/75 border border-sky-200/75 p-2.5 text-xs text-[#0F241D]">
-                              <div className="text-[10.5px] font-extrabold text-[#0369A1] mb-0.5">
-                                {lang === 'ru' ? 'Пример' : 'Мысал'}
-                              </div>
-                              {lang === 'ru' ? term.exampleRu : term.exampleKz}
-                            </div>
-                            <div className="rounded-xl bg-amber-50/90 border border-amber-200 p-2.5 text-xs font-semibold text-amber-950">
-                              <div className="text-[10.5px] font-extrabold text-amber-800 mb-0.5">
-                                {lang === 'ru' ? 'Запомнить к экзамену' : 'Емтиханда есте сақта'}
-                              </div>
-                              {lang === 'ru' ? term.examCueRu : term.examCueKz}
-                            </div>
-                          </div>
-
-                          <div className="flex justify-end">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                onSelectLecture(lectureId);
-                                onClose();
-                              }}
-                              className="inline-flex items-center gap-1 text-xs font-extrabold text-[#0B7A53] hover:underline cursor-pointer"
-                            >
-                              <span>
+                            {/* 2. ESSENCE / PLAIN-LANGUAGE EXPLANATION */}
+                            <div className="rounded-xl bg-[#ECFDF5] border border-[#0B7A53]/25 p-3 space-y-1">
+                              <div className="text-[10.5px] font-extrabold uppercase tracking-wide text-[#065F46]">
                                 {lang === 'ru'
-                                  ? `Открыть лекцию #${lectureId}`
-                                  : `${lectureId}-дәрісті ашу`}
-                              </span>
-                              <ArrowRight className="w-3.5 h-3.5" />
-                            </button>
+                                  ? 'Суть термина простыми словами'
+                                  : 'Терминнің мәні (қарапайым тілмен)'}
+                              </div>
+                              <p className="text-xs sm:text-[13px] font-medium text-[#0F241D] leading-relaxed">
+                                {lang === 'ru' ? term.simpleRu : term.simpleKz}
+                              </p>
+                              {dualHelper && (
+                                <p className="text-[11.5px] text-[#355246] border-t border-[#0B7A53]/15 pt-1">
+                                  {term.simpleRu}
+                                </p>
+                              )}
+                            </div>
+
+                            {/* 3. OFFICIAL LECTURE DEFINITION */}
+                            <div className="rounded-xl bg-[#F7F9F8] border border-[#DCE5E0] p-3 space-y-1">
+                              <div className="text-[10.5px] font-extrabold uppercase tracking-wide text-[#4A5F57]">
+                                {lang === 'ru' ? 'Определение из лекции' : 'Дәрістегі ресми анықтама'}
+                              </div>
+                              <p className="text-xs text-[#1E3A31] leading-relaxed">
+                                {lang === 'ru' ? term.officialRu : term.officialKz}
+                              </p>
+                            </div>
+
+                            {/* 4. EXAMPLE & EXAM CUE */}
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                              <div className="rounded-xl bg-sky-50/80 border border-sky-200/80 p-2.5 text-xs text-[#0F241D] leading-relaxed">
+                                <span className="font-extrabold text-[#0369A1]">
+                                  {lang === 'ru' ? 'Пример: ' : 'Мысал: '}
+                                </span>
+                                {lang === 'ru' ? term.exampleRu : term.exampleKz}
+                              </div>
+                              <div className="rounded-xl bg-amber-50/90 border border-amber-300/60 p-2.5 text-xs font-semibold text-amber-950 leading-relaxed">
+                                ★ {lang === 'ru' ? term.examCueRu : term.examCueKz}
+                              </div>
+                            </div>
+
+                            <div className="flex justify-end">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  onSelectLecture(lectureId);
+                                  onClose();
+                                }}
+                                className="inline-flex items-center gap-1 rounded-lg bg-[#0B7A53] hover:bg-[#096444] text-white px-3 py-1.5 text-[11px] font-bold cursor-pointer"
+                              >
+                                <span>
+                                  {lang === 'ru'
+                                    ? `Перейти к лекции #${lectureId}`
+                                    : `${lectureId}-дәріске өту`}
+                                </span>
+                                <ArrowRight className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
                           </div>
                         </motion.div>
                       )}
