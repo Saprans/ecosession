@@ -37,6 +37,48 @@ export interface DeepTerm {
   examCueRu: string;
 }
 
+export interface ScientistProfile {
+  id: string;
+  nameKz: string;
+  nameRu: string;
+  lifespan: string;
+  countryRoleKz: string;
+  countryRoleRu: string;
+  portraitSrc: string;
+  keyYear: string;
+  keyBadgeKz: string;
+  keyBadgeRu: string;
+  lectureIds: number[];
+  bioKz: string;
+  bioRu: string;
+  contributionKz: string;
+  contributionRu: string;
+  exampleKz: string;
+  exampleRu: string;
+  rememberKz: string;
+  rememberRu: string;
+}
+
+export interface LectureStoryBlock {
+  badgeKz: string;
+  badgeRu: string;
+  titleKz: string;
+  titleRu: string;
+  bodyKz: string;
+  bodyRu: string;
+  exampleKz?: string;
+  exampleRu?: string;
+}
+
+export interface LectureRichStory {
+  introTitleKz: string;
+  introTitleRu: string;
+  contextKz: string;
+  contextRu: string;
+  scientistIds: string[];
+  storyBlocks: LectureStoryBlock[];
+}
+
 export interface FactChip {
   labelRu: string;
   labelKz: string;

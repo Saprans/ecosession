@@ -1,7 +1,11 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { LECTURES } from '../data/lectures';
+import { LECTURE_RICH_STORIES } from '../data/lectureStories';
 import { QUIZ_QUESTIONS } from '../data/questions';
+import { COURSE_SCIENTISTS, SCIENTIST_BY_ID } from '../data/scientists';
 import { DEEP_TERMS_BY_LECTURE } from '../data/termDetails';
 import {
   ELIMINATION_RULES,
@@ -297,4 +301,33 @@ test('resolveInitialLectureId starts at Lecture 1 for fresh accounts and advance
     }),
     4,
   );
+});
+
+test('scientist profiles and rich lecture stories cover all 15 lectures with verified local portraits', () => {
+  assert.ok(COURSE_SCIENTISTS.length >= 20);
+  const seen = new Set<string>();
+  for (const s of COURSE_SCIENTISTS) {
+    assert.ok(!seen.has(s.id), `Duplicate scientist id: ${s.id}`);
+    seen.add(s.id);
+    assert.ok(s.nameKz.trim().length > 2 && s.nameRu.trim().length > 2);
+    assert.ok(s.bioKz.trim().length > 30 && s.bioRu.trim().length > 30);
+    assert.ok(s.contributionKz.trim().length > 30 && s.contributionRu.trim().length > 30);
+    assert.ok(s.exampleKz.trim().length > 15 && s.exampleRu.trim().length > 15);
+    assert.ok(s.rememberKz.trim().length > 15 && s.rememberRu.trim().length > 15);
+    assert.ok(s.lectureIds.length >= 1);
+    if (s.portraitSrc) {
+      const localPath = path.resolve(process.cwd(), s.portraitSrc.replace(/^\.\//, ''));
+      assert.ok(fs.existsSync(localPath), `Missing portrait asset on disk: ${localPath}`);
+    }
+  }
+
+  for (let lecId = 1; lecId <= 15; lecId++) {
+    const story = LECTURE_RICH_STORIES[lecId];
+    assert.ok(story, `Missing rich story for lecture ${lecId}`);
+    assert.ok(story.contextKz.trim().length > 40 && story.contextRu.trim().length > 40);
+    assert.equal(story.storyBlocks.length, 3, `Lecture ${lecId} should have 3 story chapters`);
+    for (const sid of story.scientistIds) {
+      assert.ok(SCIENTIST_BY_ID[sid], `Unknown scientist id ${sid} referenced in lecture ${lecId}`);
+    }
+  }
 });
