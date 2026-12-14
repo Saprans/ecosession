@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { MessageCircle, Sparkles, X } from 'lucide-react';
+import { MessageCircle, X } from 'lucide-react';
 import type { StudyLang } from '../types/ecology';
 import { StickerVideo } from './ui/StickerVideo';
 
@@ -85,29 +85,23 @@ export function GratitudePopup({
                 </button>
 
                 <div className="flex flex-col items-center text-center space-y-3 pt-1">
-                  <div className="relative">
-                    <StickerVideo
-                      id="happy-cat"
-                      alt="Довольный кот"
-                      className="w-28 h-28 border-2 border-emerald-400/50 shadow-md"
-                      rounded="rounded-2xl"
-                    />
-                    <span className="absolute -bottom-2 -right-2 inline-flex items-center gap-1 rounded-full bg-[#0B7A53] text-white px-2.5 py-0.5 text-[10px] font-black shadow-sm">
-                      <Sparkles className="w-3 h-3" />
-                      <span>15+ мин</span>
-                    </span>
-                  </div>
+                  <StickerVideo
+                    id="happy-cat"
+                    alt="Довольный кот"
+                    className="w-28 h-28 border-2 border-emerald-400/50 shadow-md"
+                    rounded="rounded-2xl"
+                  />
 
                   <div className="space-y-1.5 pt-1">
                     <h2 className="text-lg sm:text-xl font-black text-[#0F241D] leading-tight">
                       {lang === 'ru'
-                        ? 'Написать Жантасу благодарственное письмо?'
-                        : 'Жантасқа алғыс хат жазғың келе ме?'}
+                        ? 'Написать Жантасу благодарность?'
+                        : 'Жантасқа алғыс айтқың келе ме?'}
                     </h2>
                     <p className="text-xs sm:text-[13px] text-[#4A5F57] leading-relaxed">
                       {lang === 'ru'
-                        ? 'Ты уже больше 15 минут готовишься на ЭкоСессии — можешь отправить автору короткую благодарность в один клик 💚'
-                        : 'ЭкоСессияда 15 минуттан аса дайындалып отырсың — платформа авторына бір батырмамен қысқаша алғыс жіберуге болады 💚'}
+                        ? 'Ты уже прилично позанимался на сайте. Если хочешь, можно в один клик отправить автору спасибо.'
+                        : 'Осында біраз дайындалып отырсың. Қаласаң, платформа авторына бір батырмамен рахмет жібере аласың.'}
                     </p>
                   </div>
                 </div>
@@ -122,9 +116,7 @@ export function GratitudePopup({
                   >
                     <MessageCircle className="w-4 h-4 shrink-0" />
                     <span>
-                      {lang === 'ru'
-                        ? 'Написать в WhatsApp 💚'
-                        : 'WhatsApp-қа жазу 💚'}
+                      {lang === 'ru' ? 'Написать в WhatsApp' : 'WhatsApp-қа жазу'}
                     </span>
                   </a>
 
@@ -133,7 +125,7 @@ export function GratitudePopup({
                     onClick={handleDecline}
                     className="w-full rounded-xl py-2 text-xs font-bold text-[#64748B] hover:text-[#0F241D] hover:bg-[#F7F9F8] transition-colors cursor-pointer"
                   >
-                    {lang === 'ru' ? 'Не сейчас, потом напишу' : 'Жоқ, кейінірек жазармын'}
+                    {lang === 'ru' ? 'Не сейчас' : 'Жоқ, кейінірек'}
                   </button>
                 </div>
               </div>

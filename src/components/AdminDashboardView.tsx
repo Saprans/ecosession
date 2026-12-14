@@ -1247,7 +1247,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
             </div>
 
             <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-3">
-              <div className="text-[11px] font-bold text-amber-800">Спид &gt;20с 👀</div>
+              <div className="text-[11px] font-bold text-amber-800">Спид &gt;1м</div>
               <div className="mt-1 text-2xl font-black text-amber-950">
                 <NumberTicker value={stickerOverview.totals.speedShown} />
               </div>
@@ -1322,13 +1322,13 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                   },
                   {
                     key: 'speed',
-                    label: '👀 Спид >20с',
+                    label: 'Спид >1м',
                     count: stats.speedShown,
                     activeCls: 'border-amber-200 bg-amber-50 text-amber-900',
                   },
                   {
                     key: 'gratShown',
-                    label: '💌 Плашка 15м',
+                    label: 'Плашка (15м / 5ч)',
                     count: stats.gratitudeShown,
                     activeCls: 'border-sky-200 bg-sky-50 text-sky-900',
                   },

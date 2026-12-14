@@ -291,7 +291,7 @@ export function QuizEngineView({
   const answeredCount = Object.keys(answers).length;
   const isCurrentAnswered = currentQuestion ? answers[currentQuestion.id] !== undefined : false;
 
-  // Per-question hesitation counter: triggers IShowSpeed "*watches*" above question after 20s!
+  // Per-question hesitation counter: triggers IShowSpeed "*watches*" above question after 1 minute (60s)
   useEffect(() => {
     setQuestionStareSec(0);
     if (submitted || !currentQuestion || isCurrentAnswered) return;
@@ -303,7 +303,7 @@ export function QuizEngineView({
     return () => window.clearInterval(id);
   }, [currentQuestion?.id, submitted, isCurrentAnswered]);
 
-  const showSpeedStare = !submitted && Boolean(currentQuestion) && !isCurrentAnswered && questionStareSec >= 20;
+  const showSpeedStare = !submitted && Boolean(currentQuestion) && !isCurrentAnswered && questionStareSec >= 60;
 
   // Report Speed hesitation trigger once per question
   const lastSpeedReportedQRef = useRef<string | null>(null);
@@ -312,7 +312,7 @@ export function QuizEngineView({
       lastSpeedReportedQRef.current = currentQuestion.id;
       onStickerEvent?.(
         'speedShown',
-        `Словил(а) смотрящего Спида (>20с) на вопросе ${currentQuestion.id} (Дәріс #${currentQuestion.lectureId})`,
+        `Словил(а) смотрящего Спида (>1 мин) на вопросе ${currentQuestion.id} (Дәріс #${currentQuestion.lectureId})`,
       );
     }
   }, [showSpeedStare, currentQuestion, onStickerEvent]);
@@ -643,15 +643,15 @@ export function QuizEngineView({
                   <p className="text-sm font-bold text-[#0F241D]">
                     {summary.percentage >= 80
                       ? lang === 'ru'
-                        ? 'Красава! Зачёт уже в кармане 🔥'
-                        : 'Жарайсың! Сессия қалтада, автомат сұрауға болады 🔥'
+                        ? 'Хороший результат. Тему реально понял.'
+                        : 'Жақсы нәтиже. Тақырыпты дұрыс түсінгенсің.'
                       : summary.percentage >= 60
                         ? lang === 'ru'
-                          ? 'Мозг чуть потрясло, но зачёт уже близко!'
-                          : 'Ми аздап шайқалды, бірақ зачётқа бір қадам қалды!'
+                          ? 'Нормально, но пару моментов лучше повторить.'
+                          : 'Жаман емес, бірақ бір-екі тұсын қайталап ал.'
                         : lang === 'ru'
-                          ? 'Мда... срочно обратно в конспект 😅'
-                          : 'Ойбай... конспектке қайта орал тез 😅'}
+                          ? 'Пока слабо. Лучше вернуться к конспекту.'
+                          : 'Әзірге аз. Конспектіні тағы бір қарап шық.'}
                   </p>
                   <p className="text-xs text-[#355246]">
                     {lang === 'ru'
@@ -936,7 +936,7 @@ export function QuizEngineView({
                 )}
               </div>
 
-              {/* IShowSpeed "*watches*" pops in above the question when student hesitates >= 20s */}
+              {/* IShowSpeed "*watches*" pops in above the question when student hesitates >= 1 minute */}
               <AnimatePresence>
                 {showSpeedStare && (
                   <motion.div
@@ -955,26 +955,26 @@ export function QuizEngineView({
                     <div className="min-w-0 flex-1 space-y-0.5">
                       <div className="flex items-center gap-2">
                         <span className="inline-flex items-center rounded-full bg-amber-500/15 border border-amber-500/30 px-2 py-0.5 font-mono text-[10px] font-extrabold text-amber-900 tabular-nums">
-                          {questionStareSec} {lang === 'ru' ? 'сек' : 'сек'}
+                          {formatClock(questionStareSec)}
                         </span>
                         <span className="text-[10.5px] font-extrabold uppercase tracking-wide text-amber-800">
-                          {questionStareSec >= 40
+                          {questionStareSec >= 100
                             ? lang === 'ru'
-                              ? 'Подозрительно долго...'
-                              : 'Тым ұзақ ойландың...'
+                              ? 'Всё ещё думаешь'
+                              : 'Әлі ойланып отырсың'
                             : lang === 'ru'
-                              ? 'Ну что там?'
-                              : 'Қайсысы екен?'}
+                              ? 'Прошла минута'
+                              : 'Бір минут өтті'}
                         </span>
                       </div>
                       <p className="text-xs sm:text-[13px] font-bold text-[#0F241D] leading-snug">
-                        {questionStareSec >= 40
+                        {questionStareSec >= 100
                           ? lang === 'ru'
-                            ? 'Уже больше 40 секунд… ты там ответ гуглишь или просто завис? 🤨'
-                            : '40 секундтан асты… шпора іздеп кетпедің бе, әлде ойланып қатып қалдың ба? 🤨'
+                            ? 'Уже больше полутора минут на одном вопросе. Выбери вариант и иди дальше.'
+                            : 'Бір сұрақта тым көп отырып қалдың. Бір нұсқаны таңдап, әрі қарай кет.'
                           : lang === 'ru'
-                            ? 'Долговато думаешь… выбираешь между B и C? 👀'
-                            : 'Көп ойланып қалдың ғой… B ма, әлде C ма? 👀'}
+                            ? 'Минута прошла, жми уже какой-нибудь вариант.'
+                            : 'Бір минут өтті, бір нұсқаны таңдай салшы енді.'}
                       </p>
                     </div>
                   </motion.div>

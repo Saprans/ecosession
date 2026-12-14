@@ -74,8 +74,8 @@ type LangPreference = 'dual' | 'kz' | 'ru';
 const LANG_STORAGE_KEY = 'ecosessiya_lang_v3';
 const HEARTBEAT_MS = 120_000; // 120s while actively interacting (within 3m admin online window, minimal CPU)
 const IDLE_CUTOFF_MS = 3 * 60 * 1000; // Pause heartbeats completely if AFK > 3 min
-const GRATITUDE_THRESHOLD_SEC = 15 * 60; // 15 minutes of active study
-const GRATITUDE_COOLDOWN_MS = 7 * 24 * 60 * 60 * 1000; // 7 days after decline
+const GRATITUDE_THRESHOLD_SEC = 15 * 60; // 15 minutes active study for first-time popup
+const GRATITUDE_REPEAT_COOLDOWN_MS = 5 * 60 * 60 * 1000; // 5 hours cooldown once user has caught it before
 
 const STEP_LABELS: Record<LectureStepId, string> = {
   1: 'Мәні',
@@ -761,11 +761,11 @@ export const StudyWorkspace: React.FC<StudyWorkspaceProps> = ({
     onSignedOut(null);
   };
 
-  // Local 15-minute active study tracker for the WhatsApp gratitude popup (0 server calls!)
-  // Seeded with server todayStudySeconds so students who already studied 15+ min before reloading
-  // don't have to restart the 15-minute clock from zero!
+  // WhatsApp gratitude popup tracker (0 extra server calls!):
+  // - Never caught before: appears after 15 min of active study (seeded with server todayStudySeconds).
+  // - Caught at least once (accepted or declined): cooldown expands to 5 hours!
   const gratitudeReadyRef = useRef<boolean>(false);
-  const gratitudeShownThisTabRef = useRef<boolean>(false);
+  const gratitudeLastShownRef = useRef<number>(0);
   const gratitudeIsPreviewRef = useRef<boolean>(false);
   const triggerGratitudeRef = useRef<() => void>(() => {});
 
@@ -793,24 +793,52 @@ export const StudyWorkspace: React.FC<StudyWorkspaceProps> = ({
 
   useEffect(() => {
     const activeKey = `ecosess_active_sec_${user.id}`;
-    const statusKey = `ecosess_gratitude_status_${user.id}`;
+    const lastKey = `ecosess_gratitude_last_${user.id}`;
+    const legacyStatusKey = `ecosess_gratitude_status_${user.id}`;
 
-    const isEligible = (): boolean => {
-      if ((progressRef.current.stickerStats?.gratitudeAccepted ?? 0) > 0) return false;
+    const readLastCaughtMs = (): number | null => {
       try {
-        const st = window.localStorage.getItem(statusKey);
-        if (st === 'sent') return false;
-        if (st && st.startsWith('dismissed:')) {
-          const ts = Number(st.slice('dismissed:'.length));
-          if (Number.isFinite(ts) && Date.now() - ts < GRATITUDE_COOLDOWN_MS) {
-            return false;
+        const direct = Number(window.localStorage.getItem(lastKey) || '0');
+        if (Number.isFinite(direct) && direct > 0) return direct;
+
+        const legacy = window.localStorage.getItem(legacyStatusKey);
+        if (legacy && legacy.startsWith('dismissed:')) {
+          const ts = Number(legacy.slice('dismissed:'.length));
+          if (Number.isFinite(ts) && ts > 0) {
+            window.localStorage.setItem(lastKey, String(ts));
+            return ts;
           }
+        }
+        if (legacy === 'sent') {
+          const now = Date.now();
+          window.localStorage.setItem(lastKey, String(now));
+          return now;
         }
       } catch {
         // ignore
       }
-      return true;
+
+      const s = progressRef.current.stickerStats;
+      const caughtOnServer =
+        (s?.gratitudeShown ?? 0) > 0 ||
+        (s?.gratitudeAccepted ?? 0) > 0 ||
+        (s?.gratitudeDeclined ?? 0) > 0;
+      if (caughtOnServer) {
+        const now = Date.now();
+        try {
+          window.localStorage.setItem(lastKey, String(now));
+        } catch {
+          // ignore
+        }
+        return now;
+      }
+      return null;
     };
+
+    const existingLastMs = readLastCaughtMs();
+    if (existingLastMs) {
+      gratitudeLastShownRef.current = existingLastMs;
+    }
 
     let elapsed = Math.max(0, Math.round(initialTodayStudySeconds || 0));
     try {
@@ -820,43 +848,59 @@ export const StudyWorkspace: React.FC<StudyWorkspaceProps> = ({
       // ignore
     }
 
-    if (elapsed >= GRATITUDE_THRESHOLD_SEC && isEligible()) {
-      gratitudeReadyRef.current = true;
-    }
+    const checkEligibility = () => {
+      if (gratitudeReadyRef.current) return;
+      const lastMs = gratitudeLastShownRef.current || readLastCaughtMs();
+      if (lastMs) {
+        gratitudeLastShownRef.current = lastMs;
+        if (Date.now() - lastMs >= GRATITUDE_REPEAT_COOLDOWN_MS) {
+          gratitudeReadyRef.current = true;
+        }
+      } else if (elapsed >= GRATITUDE_THRESHOLD_SEC) {
+        gratitudeReadyRef.current = true;
+      }
+    };
+
+    checkEligibility();
 
     const tickId = window.setInterval(() => {
-      if (gratitudeReadyRef.current || gratitudeShownThisTabRef.current) return;
       if (document.visibilityState !== 'visible') return;
       if (Date.now() - lastInteractionRef.current > IDLE_CUTOFF_MS) return;
 
-      elapsed += 5;
-      try {
-        window.localStorage.setItem(activeKey, String(elapsed));
-      } catch {
-        // ignore
+      if (!gratitudeLastShownRef.current) {
+        elapsed += 5;
+        try {
+          window.localStorage.setItem(activeKey, String(elapsed));
+        } catch {
+          // ignore
+        }
       }
-      if (elapsed >= GRATITUDE_THRESHOLD_SEC && isEligible()) {
-        gratitudeReadyRef.current = true;
-      }
+      checkEligibility();
     }, 5000);
 
     return () => window.clearInterval(tickId);
   }, [user.id, initialTodayStudySeconds]);
 
   const handleUserNextAction = useCallback(() => {
-    if (gratitudeReadyRef.current && !gratitudeShownThisTabRef.current) {
-      gratitudeShownThisTabRef.current = true;
+    if (gratitudeReadyRef.current) {
+      const now = Date.now();
       gratitudeReadyRef.current = false;
+      gratitudeLastShownRef.current = now;
       gratitudeIsPreviewRef.current = false;
+      try {
+        window.localStorage.setItem(`ecosess_gratitude_last_${user.id}`, String(now));
+      } catch {
+        // ignore
+      }
       setGratitudeOpen(true);
       recordStickerEvent(
         'gratitudeShown',
-        'Появилась 15-минутная плашка благодарности Жантасу',
+        'Появилась плашка благодарности Жантасу',
         'gratitude_shown',
         false,
       );
     }
-  }, [recordStickerEvent]);
+  }, [recordStickerEvent, user.id]);
 
   useEffect(() => {
     triggerGratitudeRef.current = handleUserNextAction;
@@ -868,14 +912,17 @@ export const StudyWorkspace: React.FC<StudyWorkspaceProps> = ({
       gratitudeIsPreviewRef.current = false;
       return;
     }
+    const now = Date.now();
+    gratitudeLastShownRef.current = now;
     try {
-      window.localStorage.setItem(`ecosess_gratitude_status_${user.id}`, 'sent');
+      window.localStorage.setItem(`ecosess_gratitude_last_${user.id}`, String(now));
+      window.localStorage.removeItem(`ecosess_gratitude_status_${user.id}`);
     } catch {
       // ignore
     }
     recordStickerEvent(
       'gratitudeAccepted',
-      `Нажал(а) «Написать Жантасу в WhatsApp 💚» (${lang.toUpperCase()})`,
+      `Нажал(а) «Написать Жантасу в WhatsApp» (${lang.toUpperCase()})`,
       'gratitude_click',
       true,
     );
@@ -887,17 +934,17 @@ export const StudyWorkspace: React.FC<StudyWorkspaceProps> = ({
       gratitudeIsPreviewRef.current = false;
       return;
     }
+    const now = Date.now();
+    gratitudeLastShownRef.current = now;
     try {
-      window.localStorage.setItem(
-        `ecosess_gratitude_status_${user.id}`,
-        `dismissed:${Date.now()}`,
-      );
+      window.localStorage.setItem(`ecosess_gratitude_last_${user.id}`, String(now));
+      window.localStorage.removeItem(`ecosess_gratitude_status_${user.id}`);
     } catch {
       // ignore
     }
     recordStickerEvent(
       'gratitudeDeclined',
-      'Отказался(ась) от благодарности → словил(а) кота «Ок бауырым» 😼',
+      'Отказался(ась) от благодарности → словил(а) кота «Ок бауырым»',
       'gratitude_decline',
       true,
     );
@@ -954,8 +1001,8 @@ export const StudyWorkspace: React.FC<StudyWorkspaceProps> = ({
           <Loader2 className="w-4 h-4 animate-spin text-emerald-400 shrink-0" />
           <span>
             {lang === 'ru'
-              ? '✨ Платформа обновилась — весь прогресс сохранён, обновляем страницу...'
-              : '✨ Платформа жаңартылды — прогресің толық сақталды, бет жаңаруда...'}
+              ? 'Платформа обновилась. Прогресс сохранён, перезагружаем страницу...'
+              : 'Платформа жаңартылды. Прогресің сақталды, бет жаңаруда...'}
           </span>
         </div>
       )}
